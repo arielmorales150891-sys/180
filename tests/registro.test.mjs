@@ -1,11 +1,12 @@
+import { iglesias } from '../server/iglesias.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {SqliteStore} from '../server/storage.mjs';
-import {api} from '../server/api.mjs';
-import {ageOn,section,grupos,iglesias} from '../public/catalogo.js';
+import {api,digest} from '../server/api.mjs';
+import {ageOn,section,grupos} from '../public/catalogo.js';
 test('grupos, cumpleaños y fechas imposibles',()=>{
  assert.equal(iglesias.length,31);
  for(const [lo,hi,index] of [[6,8,0],[9,10,1],[11,12,2],[13,14,3],[15,16,4],[17,19,5],[20,25,6]]) for(let n=lo;n<=hi;n++)assert.equal(section(n,false),grupos[index]);
@@ -15,15 +16,22 @@ test('grupos, cumpleaños y fechas imposibles',()=>{
 test('invitaciones, aislamiento, permisos, concurrencia y persistencia',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'avance-'));let db=new SqliteStore(dir);
  const target='https://campamentos.example';
- const call=(path,{method='GET',data,cookie='',owner=false,origin=target}={})=>api(new Request(target+'/api'+path,{method,headers:{origin,cookie,'content-type':'application/json'},body:data?JSON.stringify(data):undefined}),db,{owner});
+ let adminCookie='';
+ const call=(path,{method='GET',data,cookie='',owner=false,origin=target}={})=>api(new Request(target+'/api'+path,{method,headers:{origin,cookie:owner?adminCookie:cookie,'content-type':'application/json'},body:data?JSON.stringify(data):undefined}),db,{owner});
  try{
   assert.equal((await readdir(dir)).filter(n=>n.endsWith('.sqlite')).length,32);
   assert.equal((await call('/campers/alajuela')).status,401);
+  const anonymous=await (await call('/session',{owner:true})).json();assert.deepEqual(anonymous.churches,[]);assert.equal(anonymous.role,null);
+  assert.equal((await call('/owner-key',{method:'POST',data:{}})).status,403);
+  const adminKey=await (await call('/owner-key',{method:'POST',owner:true,data:{}})).json();
+  const adminSession=await call('/login',{method:'POST',data:adminKey});adminCookie=adminSession.headers.get('set-cookie').split(';')[0];
+  assert.equal((await (await call('/session',{owner:true})).json()).churches.length,31);
   const invite=await call('/grants',{method:'POST',owner:true,data:{name:'Responsable ficticio',church:'alajuela'}});
   assert.equal(invite.status,201);const {code}=await invite.json();
   const login=await call('/login',{method:'POST',data:{code}});assert.equal(login.status,200);
   const cookie=login.headers.get('set-cookie').split(';')[0];
-  assert.equal((await call('/login',{method:'POST',data:{code}})).status,401);
+  assert.equal((await call('/login',{method:'POST',data:{code}})).status,200);
+  assert.deepEqual((await (await call('/session',{cookie})).json()).churches,['Alajuela']);
   const id=crypto.randomUUID(),path='/campers/alajuela/'+id;
   const data={nombre:'Ficha de prueba',nacimiento:'2015-05-01',emergencia:'Contacto de prueba',telefono:'88888888',permiso:'Pendiente',responsable:'Encargado de prueba',imagen:'No autorizado'};
   assert.equal((await call(path,{method:'PUT',data:{...data,responsable:''},cookie})).status,422);
@@ -35,9 +43,33 @@ test('invitaciones, aislamiento, permisos, concurrencia y persistencia',async()=
   assert.deepEqual(await (await call('/campers/pavas',{owner:true})).json(),[]);
   const changed=await call(path,{method:'PUT',data:{...record,permiso:'Recibido'},cookie});assert.equal(changed.status,200);
   assert.equal((await call(path,{method:'PUT',data:record,cookie})).status,409);
+  const groupCode='Grupo-Prueba-Temporal';
+  const limited={church:'alajuela',role:'group',groups:[record.grupo],name:'Encargado de grupo',code:groupCode};
+  assert.equal((await call('/grants',{method:'POST',owner:true,data:limited})).status,201);
+  assert.equal((await call('/grants',{method:'POST',owner:true,data:limited})).status,409);
+  assert.equal((await call('/grants',{method:'POST',owner:true,data:{...limited,groups:[]}})).status,422);
+  const restricted=(await call('/login',{method:'POST',data:{code:groupCode}})).headers.get('set-cookie').split(';')[0];
+  const another={...data,nacimiento:'2003-02-11',retiro:true},otherId=crypto.randomUUID();
+  const otherPath='/campers/alajuela/'+otherId;
+  const retreat=await (await call(otherPath,{method:'PUT',owner:true,data:another})).json();
+  assert.equal((await (await call('/campers/alajuela',{cookie:restricted})).json()).length,1);
+  assert.equal((await call(otherPath,{method:'PUT',cookie:restricted,data:{...data,revision:retreat.revision}})).status,403);
+  const existing=(await (await call('/campers/alajuela',{cookie:restricted})).json())[0];
+  assert.equal((await call(path,{method:'PUT',cookie:restricted,data:{...another,revision:existing.revision}})).status,403);
+  assert.equal((await call('/campers/alajuela/'+crypto.randomUUID(),{method:'PUT',cookie:restricted,data:another})).status,403);
+  assert.equal((await call(path,{method:'PUT',cookie:restricted,data:existing})).status,200);
+  assert.equal((await call('/campers/pavas',{cookie:restricted})).status,403);
+  const readGrant=await (await call('/grants',{method:'POST',owner:true,data:{...limited,code:'Clave-Consulta-Demo',canWrite:false}})).json();
+  const reader=(await call('/login',{method:'POST',data:readGrant})).headers.get('set-cookie').split(';')[0];
+  assert.equal((await call(path,{method:'PUT',cookie:reader,data})).status,403);
+  const legacy='a'.repeat(64);
+  db.put('system','grant/legacy',{role:'church',name:'Anterior',church:'pavas'});
+  db.put('system','invite/'+await digest(legacy),{grant:'legacy',exp:Date.now()+50000,used:false});
+  assert.equal((await call('/login',{method:'POST',data:{code:legacy}})).status,200);
+  assert.equal((await call('/login',{method:'POST',data:{code:legacy}})).status,401);
   db.close();db=new SqliteStore(dir);
-  assert.equal((await (await call('/campers/alajuela',{cookie})).json())[0].permiso,'Recibido');
-  const [grant]=await (await call('/grants',{owner:true})).json();await call('/revoke/'+grant.id,{owner:true,method:'POST',data:{}});
+  assert.equal((await (await call('/campers/alajuela',{cookie})).json()).find(r=>r.id===id).permiso,'Recibido');
+  const grant=(await (await call('/grants',{owner:true})).json()).find(g=>g.name==='Responsable ficticio');await call('/revoke/'+grant.id,{owner:true,method:'POST',data:{}});
   assert.equal((await call('/campers/alajuela',{cookie})).status,401);
  }finally{db.close();await rm(dir,{recursive:true,force:true});}
 });
