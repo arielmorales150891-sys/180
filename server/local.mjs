@@ -15,7 +15,7 @@ createServer(async(req,res)=>{
   const args={method:req.method,headers:req.headers};
   if(!['HEAD','GET'].includes(req.method)){args.body=req;args.duplex='half';}
   if(url.pathname.startsWith('/api/')){
-   const result=await api(new Request(url,args),store);res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));return;
+   const result=await api(new Request(url,args),store,{client:req.socket.remoteAddress});res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));return;
   }
   if(!['GET','HEAD'].includes(req.method)){res.writeHead(405).end();return;}
   const file=url.pathname==='/'?'index.html':url.pathname.slice(1);

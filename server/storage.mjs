@@ -1,7 +1,8 @@
+import { iglesias } from './iglesias.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve,join } from 'node:path';
-import { iglesias,slug } from '../public/catalogo.js';
+import { slug } from '../public/catalogo.js';
 export class SqliteStore {
   constructor(dir=process.env.DATA_DIR||'.data'){
     this.handles=new Map(); mkdirSync(resolve(dir),{recursive:true,mode:0o700});

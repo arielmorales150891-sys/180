@@ -21,7 +21,7 @@ export default {async fetch(req,env){
  const path=new URL(req.url).pathname;
  if(path.startsWith('/api/')){
   const owner=!!env.ADMIN_EMAIL && !!req.headers.get('oai-authenticated-user-id') && env.ADMIN_EMAIL.toLowerCase()===req.headers.get('oai-authenticated-user-email')?.toLowerCase();
-  return api(req,new BucketStore(env.BUCKET),{owner});
+  return api(req,new BucketStore(env.BUCKET),{owner,client:req.headers.get('cf-connecting-ip')});
  }
  const item=assets[path==='/'?'/index.html':path];
  if(!item)return new Response('No encontrado',{status:404});
