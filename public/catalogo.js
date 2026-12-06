@@ -1,4 +1,3 @@
-export const iglesias = ['Agua Caliente','Alajuela','Aserrí','Barranca','Bataan','Barva','Buenos Aires','Calle Fallas','Cañas','Ciudad Quesada','Escazú','Golfito','Gravilias','Guadalupe','Guápiles','La Aurora','León XIII','Liberia','Loto','Palmar Norte','Pavas','Pérez Zeledón','Quepos','San Miguel','San Rafael','San Ramón','San Sebastián','Santa Cruz','Santo Domingo','Tres Ríos','Zetillal'];
 export const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-');
 export const grupos = ['6–8','9–10','11–12','13–14','15–16','17–19','20–25','Obreros y pastores'];
 export function todayCR(d = new Date()) { return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).format(d); }
