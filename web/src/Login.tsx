@@ -2,8 +2,8 @@ import { useRef, useState, type FormEvent } from 'react';
 import { correoDe, supabase } from './supabase';
 import { Logo180, Marca } from './Marca';
 
-const INSTAGRAM = 'https://www.instagram.com/180grados/';
-const FACEBOOK = 'https://www.facebook.com/180Grados';
+const INSTAGRAM = 'https://www.instagram.com/180gradoscr/';
+const FACEBOOK = 'https://www.facebook.com/share/1JZgfWhrH4/';
 
 const Llave = () => (
   <svg className="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="8.5" r="4.5" /><path d="m10.8 11.7 8.7 8.8M15.5 16.5l2-2M17.7 18.7l2-2" /></svg>
@@ -56,8 +56,8 @@ export function Login() {
           <p className="heroe-lema">Dale un giro a tu vida.</p>
           {/* Enlaces colocados sobre los íconos que trae el arte de la temporada. */}
           <nav className="redes" aria-label="Redes sociales">
-            <a className="red red-instagram" href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="Instagram @180Grados" title="Instagram @180Grados" />
-            <a className="red red-facebook" href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="Facebook @180Grados" title="Facebook @180Grados" />
+            <a className="red red-instagram" href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="Instagram @180gradoscr" title="Instagram @180gradoscr" />
+            <a className="red red-facebook" href={FACEBOOK} target="_blank" rel="noopener noreferrer" aria-label="Facebook 180 Grados" title="Facebook 180 Grados" />
           </nav>
         </div>
       </section>
