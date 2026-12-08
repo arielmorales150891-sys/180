@@ -7,7 +7,7 @@ import {
   type Ficha, type Fila, type Perfil, type Tipo,
 } from './reglas';
 import type { Catalogo } from './datos';
-import { Documento, docVacio, type EstadoDoc } from './Documentos';
+import { Documento, docVacio, type EstadoDoc } from './Adjunto';
 import { borrar, CLASES, mensajeSubida, subir, type Clase } from './documentos';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
