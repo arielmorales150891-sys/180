@@ -67,6 +67,10 @@ try {
   log('limpieza previa (con Admin Configuración)');
   const cfg = await pagina();
   await entrar(cfg, 'admin180.config');
+  // Esta prueba cambia costos y rangos y hace el «Cierre de temporada» (borra TODOS los documentos):
+  // solo se corre contra una base sin inscripciones reales.
+  if ((await api(cfg, 'GET', 'registros?select=id&apellido=neq.Prueba-E2E&limit=1')).length)
+    throw new Error('Hay inscripciones reales en la base: esta prueba no se corre en producción.');
   const restos = await api(cfg, 'GET', 'perfiles?select=usuario&or=(usuario.like.*.c3040,usuario.like.pruebae2e.*,usuario.like.prueba.e2e.*)');
   if (restos.length) throw new Error('Quedaron cuentas de una corrida anterior: corre e2e/limpiar.sql en Supabase.');
   await api(cfg, 'DELETE', 'pagos?detalle=like.*E2E*');

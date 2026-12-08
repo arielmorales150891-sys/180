@@ -63,7 +63,8 @@ function dibujar(ctx: CanvasRenderingContext2D, d: DatosFicha, pintar: boolean):
 }
 
 export async function fichaPng(d: DatosFicha): Promise<Blob> {
-  await document.fonts?.ready;
+  // Las variantes de Montserrat se cargan solo cuando se usan; se piden antes de dibujar.
+  await Promise.allSettled(['500', '600', '700', '800'].map(w => document.fonts.load(`${w} 26px Montserrat`)));
   const lienzo = document.createElement('canvas');
   lienzo.width = ANCHO; lienzo.height = 10;
   const ctx = lienzo.getContext('2d')!;
