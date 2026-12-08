@@ -35,3 +35,17 @@ La hoja de usuarios con contraseñas no se guarda en el repositorio (`*.xlsx` es
 ### Cuentas de usuario
 
 `scripts/crear-cuentas.py` genera las cuentas a partir de la hoja «Usuarios» del Excel original (solo la relación cuenta → iglesia/campamento; sus contraseñas se ignoran). Produce contraseñas nuevas aleatorias, un SQL con solo los hashes bcrypt y un Excel privado para entregar a los coordinadores. Ninguno de esos archivos va al repositorio. Los usuarios inician sesión con su nombre de usuario; internamente el correo es `usuario@usuarios.registro180.invalid`, un dominio reservado que nunca recibe correos.
+
+### Aplicación web (`web/`)
+
+Formulario de registro y lista de inscritos, hecha con Vite + React y conectada al proyecto de Supabase.
+
+```bash
+cd web && npm install && npm run dev      # http://localhost:5180
+npm test                                  # reglas del formulario (vitest)
+npm run build && npm run preview          # versión de producción
+```
+
+Prueba de punta a punta contra Supabase (crea registros con apellido «Prueba-E2E», que hay que borrar después):
+`E2E_CLAVES='{"usuario":"contraseña",…}' node e2e/flujo.mjs [carpeta-capturas]`, con la app servida en el puerto 5180.
+Las contraseñas salen del archivo privado de cuentas; nunca se guardan en el repositorio.
