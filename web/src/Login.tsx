@@ -50,16 +50,15 @@ export function Login() {
         <div className="heroe-texto">
           <p className="ceja clara"><span className="linea" />Compañerismo AVANCE</p>
           <h1><span className="titulo-campamentos">Campamentos</span><Logo180 className="heroe-logo" titulo="180" /></h1>
-          <p className="heroe-lema">El punto de encuentro de nuestras iglesias para inscribir a sus campistas.</p>
-          <button className="boton-claro" onClick={irAlAcceso}><Llave />Ingresar al registro</button>
+          <p className="heroe-lema">Dale un giro a tu vida.</p>
         </div>
       </section>
 
       <section className="acceso" ref={acceso}>
         <div className="acceso-texto">
-          <p className="ceja"><span className="linea" />Portal de iglesias</p>
+          <p className="ceja"><span className="linea" />Campamentos 180</p>
           <h2>Registro de <em>campistas.</em></h2>
-          <p>Cada iglesia inscribe aquí a sus campistas, líderes y staff, y sube sus documentos. La administración revisa la asistencia, las finanzas y las advertencias de edad.</p>
+          <p>Inscripción de campistas y líderes por campamento.</p>
         </div>
         <form className="tarjeta-acceso" onSubmit={entrar} noValidate>
           <div className="tarjeta-acceso-titulo">
