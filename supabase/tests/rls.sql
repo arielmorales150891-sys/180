@@ -1,0 +1,318 @@
+-- Pruebas de aislamiento y reglas del registro.
+-- Corre todo dentro de una transacción y la revierte: no deja datos en la base.
+-- Cualquier fallo detiene el script con un mensaje «FALLÓ: ...».
+begin;
+
+-- ── Ayudantes ──
+create function pg_temp.como(u uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', coalesce(u::text, ''), true);
+  execute 'set local role authenticated';
+end $$;
+
+create function pg_temp.sistema() returns void language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;
+
+create function pg_temp.ok(condicion boolean, mensaje text) returns void language plpgsql as $$
+begin if condicion is not true then raise exception 'FALLÓ: %', mensaje; end if; end $$;
+
+create function pg_temp.cuenta(consulta text) returns bigint language plpgsql as $$
+declare n bigint; begin execute 'select count(*) from (' || consulta || ') x' into n; return n; end $$;
+
+create function pg_temp.filas(sentencia text) returns bigint language plpgsql as $$
+declare n bigint; begin execute sentencia; get diagnostics n = row_count; return n; end $$;
+
+create function pg_temp.falla(sentencia text, mensaje text) returns void language plpgsql as $$
+begin
+  begin
+    execute sentencia;
+  exception when others then
+    return;
+  end;
+  raise exception 'FALLÓ (se esperaba un error): %', mensaje;
+end $$;
+
+-- Ficha válida de un campista menor; p_cambios reemplaza o agrega columnas (valor = expresión SQL).
+create function pg_temp.ficha(p_id uuid, p_iglesia text, p_campamento text, p_tipo text, p_edad int, p_cambios jsonb default '{}')
+returns text language sql as $$
+  with campos as (
+    select * from jsonb_each_text(jsonb_build_object(
+      'id', quote_literal(p_id),
+      'iglesia_id', format('(select id from public.iglesias where nombre = %L)', p_iglesia),
+      'campamento_id', format('(select id from public.campamentos where nombre = %L)', p_campamento),
+      'tipo', quote_literal(p_tipo),
+      'nombre', quote_literal('Ána'), 'apellido', quote_literal('Pérez'), 'segundo_apellido', quote_literal('Mora'),
+      'telefono', quote_literal('8888-1234'), 'genero', quote_literal('mujer'),
+      'fecha_nacimiento', quote_literal((current_date - make_interval(years => p_edad, months => 1))::date),
+      'encargado_nombre', quote_literal('María Mora'), 'cedula', quote_literal('1-0234-0567'),
+      'padecimientos', 'false', 'alergias', 'false',
+      'emergencia1_nombre', quote_literal('María Mora'), 'emergencia1_telefono', quote_literal('88881234'),
+      'autoriza_traslado', 'true',
+      'retiro1_nombre', quote_literal('José Pérez'), 'retiro1_telefono', quote_literal('87654321')) || p_cambios))
+  select format('insert into public.registros (%s) values (%s)',
+                string_agg(quote_ident(key), ', ' order by key), string_agg(value, ', ' order by key))
+  from campos
+$$;
+
+-- ── Usuarios de prueba ──
+insert into auth.users (id, email) values
+  ('00000000-0000-4000-8000-000000000001', 'prueba-ala-general@test.invalid'),
+  ('00000000-0000-4000-8000-000000000002', 'prueba-ala-c68@test.invalid'),
+  ('00000000-0000-4000-8000-000000000003', 'prueba-ase-general@test.invalid'),
+  ('00000000-0000-4000-8000-000000000004', 'prueba-admin@test.invalid'),
+  ('00000000-0000-4000-8000-000000000005', 'prueba-config@test.invalid'),
+  ('00000000-0000-4000-8000-000000000006', 'prueba-enfermeria@test.invalid'),
+  ('00000000-0000-4000-8000-000000000007', 'prueba-sinperfil@test.invalid'),
+  ('00000000-0000-4000-8000-000000000008', 'prueba-ala-obreros@test.invalid'),
+  ('00000000-0000-4000-8000-000000000009', 'prueba-ala-inactivo@test.invalid');
+
+insert into public.perfiles (user_id, usuario, rol, iglesia_id, campamento_id, activo) values
+  ('00000000-0000-4000-8000-000000000001', 'prueba.ala.general', 'iglesia_general', (select id from iglesias where nombre = 'Alajuela'), null, true),
+  ('00000000-0000-4000-8000-000000000002', 'prueba.ala.c68', 'iglesia_campamento', (select id from iglesias where nombre = 'Alajuela'), (select id from campamentos where nombre = '6-8 años'), true),
+  ('00000000-0000-4000-8000-000000000003', 'prueba.ase.general', 'iglesia_general', (select id from iglesias where nombre = 'Aserrí'), null, true),
+  ('00000000-0000-4000-8000-000000000004', 'prueba.admin', 'admin', null, null, true),
+  ('00000000-0000-4000-8000-000000000005', 'prueba.config', 'admin_config', null, null, true),
+  ('00000000-0000-4000-8000-000000000006', 'prueba.enfermeria', 'enfermeria', null, null, true),
+  ('00000000-0000-4000-8000-000000000008', 'prueba.ala.obreros', 'iglesia_campamento', (select id from iglesias where nombre = 'Alajuela'), (select id from campamentos where nombre = 'Obreros y pastores'), true),
+  ('00000000-0000-4000-8000-000000000009', 'prueba.ala.inactivo', 'iglesia_general', (select id from iglesias where nombre = 'Alajuela'), null, false);
+
+-- ── Datos base (como sistema) ──
+-- Fechas cargadas en la migración: se verifican y se quitan para que las edades no dependan del día en que corre la prueba.
+select pg_temp.ok((select fecha_inicio = '2027-01-11' and fecha_fin = '2027-01-13' and cuenta = 'c1314' from campamentos where nombre = '13-14 años'), 'fechas y código de cuenta del campamento');
+select pg_temp.ok((select fecha_inicio = fecha_fin from campamentos where nombre = '6-8 años'), '6-8 años dura un día');
+update public.campamentos set fecha_inicio = null, fecha_fin = null;
+select pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000001', 'Alajuela', '6-8 años', 'campista', 7));
+select pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000002', 'Alajuela', '9-10 años', 'campista', 9));
+select pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000003', 'Aserrí', '6-8 años', 'campista', 8));
+insert into public.pagos (iglesia_id, campamento_id, monto) values
+  ((select id from iglesias where nombre = 'Alajuela'), (select id from campamentos where nombre = '6-8 años'), 10000);
+
+-- Código de registro: 3 iniciales sin tildes + 6 dígitos.
+select pg_temp.ok((select codigo ~ '^APM[0-9]{6}$' from registros where id = '10000000-0000-4000-8000-000000000001'), 'código de registro con iniciales APM');
+select pg_temp.ok((select telefono = '88881234' and edad = 7 and estado = 'aprobado' from registros where id = '10000000-0000-4000-8000-000000000001'), 'normaliza teléfono, calcula edad y aprueba edad en rango');
+
+-- ── Iglesia general (Alajuela) ──
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.cuenta('select * from registros') = 2, 'iglesia general ve solo sus 2 registros');
+select pg_temp.ok(pg_temp.cuenta('select * from registros where iglesia_id <> (select id from iglesias where nombre = ''Alajuela'')') = 0, 'iglesia general no ve otras iglesias');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''X'' where id = ''10000000-0000-4000-8000-000000000003''') = 0, 'iglesia general no edita otra iglesia');
+select pg_temp.ok(pg_temp.filas('delete from registros where id = ''10000000-0000-4000-8000-000000000003''') = 0, 'iglesia general no borra otra iglesia');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Aserrí', '6-8 años', 'campista', 7), 'iglesia general no inserta en otra iglesia');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '13-14 años', 'campista', 13)) = 1, 'iglesia general inserta en cualquier campamento propio');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'staff', 30), 'solo admin registra Staff');
+select pg_temp.falla('update registros set iglesia_id = (select id from iglesias where nombre = ''Aserrí'') where id = ''10000000-0000-4000-8000-000000000001''', 'no puede mover un registro a otra iglesia');
+select pg_temp.ok(pg_temp.cuenta('select * from pagos') = 0, 'iglesia no ve pagos');
+select pg_temp.falla('insert into pagos (iglesia_id, campamento_id, monto) values (1, 1, 5)', 'iglesia no registra pagos');
+select pg_temp.ok(pg_temp.filas('update pagos set monto = 1') = 0 and pg_temp.filas('delete from pagos') = 0, 'iglesia no edita ni borra pagos');
+select pg_temp.ok(pg_temp.cuenta('select * from perfiles') = 1, 'cada usuario ve solo su perfil');
+select pg_temp.ok(pg_temp.filas('update perfiles set rol = ''admin'', iglesia_id = null') = 0, 'no puede ascenderse a admin');
+select pg_temp.ok(pg_temp.filas('update costos set monto = 1') = 0, 'iglesia no cambia costos');
+select pg_temp.falla('insert into registros_grupales (iglesia_id, campamento_id, cantidad) values ((select id from iglesias where nombre = ''Alajuela''), (select id from campamentos where nombre = ''Obreros y pastores''), 3)', 'iglesia general no registra obreros');
+
+-- Advertencia de edad: se guarda, queda pendiente y la iglesia no puede aprobarla.
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000004', 'Alajuela', '6-8 años', 'campista', 12)) = 1, 'guarda campista fuera de rango');
+select pg_temp.ok((select estado = 'pendiente_revision' from registros where id = '10000000-0000-4000-8000-000000000004'), 'fuera de rango queda pendiente');
+select pg_temp.filas('update registros set estado = ''aprobado'' where id = ''10000000-0000-4000-8000-000000000004''');
+select pg_temp.ok((select estado = 'pendiente_revision' from registros where id = '10000000-0000-4000-8000-000000000004'), 'iglesia no puede aprobar advertencias');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'lider', 40)) = 1, 'líder adulto en campamento infantil no genera advertencia');
+
+-- Validaciones del formulario.
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'campista', 7, '{"cedula": "null"}'), 'campista requiere cédula');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'campista', 7, '{"retiro1_telefono": "null"}'), 'menor requiere contacto de retiro');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'campista', 7, '{"padecimientos": "true"}'), 'padecimientos Sí requiere detalle');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'campista', 7, '{"alergias": "true"}'), 'alergias Sí requiere al menos una');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'campista', 7, '{"telefono": "''123''"}'), 'teléfono inválido');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', 'Obreros y pastores', 'campista', 40), 'obreros no acepta fichas individuales');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000005', 'Alajuela', '20-25 años', 'campista', 22)) = 1, 'adulto no requiere contacto de retiro');
+select pg_temp.ok((select retiro1_telefono is null from registros where id = '10000000-0000-4000-8000-000000000005'), 'adulto no guarda contacto de retiro');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'campista', 7,
+  '{"alergias": "true", "alergias_detalle": "array['' Penicilina '', ''penicilina'', ''Sulfas'']", "limites_actividades": "array[''correr'', '''']"}')) = 1, 'acepta listas de alergias y límites');
+select pg_temp.ok((select numero = (select numero from registros where id = '10000000-0000-4000-8000-000000000001') from registros where id = '10000000-0000-4000-8000-000000000001'), 'numero estable');
+select pg_temp.filas('update registros set codigo = ''ZZZ000001'', numero = 1 where id = ''10000000-0000-4000-8000-000000000001''');
+select pg_temp.ok((select codigo ~ '^APM' from registros where id = '10000000-0000-4000-8000-000000000001'), 'el código no se puede cambiar');
+
+-- ── Iglesia - campamento específico (Alajuela 6-8) ──
+select pg_temp.como('00000000-0000-4000-8000-000000000002');
+select pg_temp.ok(pg_temp.cuenta('select * from registros where campamento_id <> (select id from campamentos where nombre = ''6-8 años'')') = 0, 'campamento específico no ve otros campamentos');
+select pg_temp.ok(pg_temp.cuenta('select * from registros where iglesia_id <> (select id from iglesias where nombre = ''Alajuela'')') = 0, 'campamento específico no ve otras iglesias');
+select pg_temp.ok(pg_temp.cuenta('select * from registros where id = ''10000000-0000-4000-8000-000000000001''') = 1, 'campamento específico ve su registro');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '9-10 años', 'campista', 9), 'campamento específico no inserta en otro campamento');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Aserrí', '6-8 años', 'campista', 7), 'campamento específico no inserta en otra iglesia');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''X'' where id = ''10000000-0000-4000-8000-000000000002''') = 0, 'campamento específico no edita otro campamento');
+select pg_temp.falla('update registros set campamento_id = (select id from campamentos where nombre = ''9-10 años'') where id = ''10000000-0000-4000-8000-000000000001''', 'campamento específico no mueve registros fuera de su campamento');
+select pg_temp.ok(pg_temp.cuenta('select * from v_asistencia') = 1, 'asistencia filtrada por alcance');
+
+-- ── Iglesia Aserrí: nunca ve Alajuela ──
+select pg_temp.como('00000000-0000-4000-8000-000000000003');
+select pg_temp.ok(pg_temp.cuenta('select * from registros') = 1, 'Aserrí ve solo su registro');
+select pg_temp.ok(pg_temp.cuenta('select * from v_registros where iglesia = ''Alajuela''') = 0, 'Aserrí no ve Alajuela en vistas');
+
+-- ── Sin perfil, perfil inactivo y anónimo ──
+select pg_temp.como('00000000-0000-4000-8000-000000000007');
+select pg_temp.ok(pg_temp.cuenta('select * from registros') = 0, 'usuario sin perfil no ve registros');
+select pg_temp.ok(pg_temp.cuenta('select * from iglesias') = 0, 'usuario sin perfil no ve catálogos');
+select pg_temp.como('00000000-0000-4000-8000-000000000009');
+select pg_temp.ok(pg_temp.cuenta('select * from registros') = 0, 'perfil inactivo no ve registros');
+select pg_temp.sistema();
+set local role anon;
+select pg_temp.falla('select * from registros', 'anónimo no puede leer registros');
+select pg_temp.falla('select * from v_registros', 'anónimo no puede leer vistas');
+select pg_temp.sistema();
+
+-- ── Enfermería: lee todo, no escribe nada ──
+select pg_temp.como('00000000-0000-4000-8000-000000000006');
+select pg_temp.ok(pg_temp.cuenta('select * from registros') >= 3, 'enfermería ve todos los registros');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'campista', 7), 'enfermería no inserta');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''X''') = 0, 'enfermería no edita');
+select pg_temp.ok(pg_temp.filas('delete from registros') = 0, 'enfermería no borra');
+select pg_temp.ok(pg_temp.cuenta('select * from pagos') = 0, 'enfermería no ve pagos');
+select pg_temp.ok(pg_temp.filas('update pagos set monto = 1') = 0 and pg_temp.filas('delete from pagos') = 0, 'enfermería no edita ni borra pagos');
+
+-- ── Obreros y pastores: solo cantidad ──
+select pg_temp.como('00000000-0000-4000-8000-000000000008');
+select pg_temp.ok(pg_temp.filas('insert into registros_grupales (iglesia_id, campamento_id, cantidad) values ((select id from iglesias where nombre = ''Alajuela''), (select id from campamentos where nombre = ''Obreros y pastores''), 4)') = 1, 'cuenta de obreros registra cantidad');
+select pg_temp.falla('insert into registros_grupales (iglesia_id, campamento_id, cantidad) values ((select id from iglesias where nombre = ''Aserrí''), (select id from campamentos where nombre = ''Obreros y pastores''), 4)', 'cuenta de obreros no registra en otra iglesia');
+
+-- ── Admin 180 ──
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000006', 'Aserrí', '6-8 años', 'staff', 30)) = 1, 'admin registra Staff');
+select pg_temp.ok((select costo = 0 and encargado_nombre is null and cedula is null from v_registros where id = '10000000-0000-4000-8000-000000000006'), 'Staff cuesta 0 y no guarda encargado ni cédula');
+select pg_temp.ok((select costo = 18850 from v_registros where id = '10000000-0000-4000-8000-000000000001'), 'costo del campista según campamento');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'admin acepta advertencia');
+select pg_temp.ok((select estado = 'aprobado' and revisado_por = '00000000-0000-4000-8000-000000000004' from registros where id = '10000000-0000-4000-8000-000000000004'), 'advertencia aceptada queda registrada');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''Beatriz'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'editar otro dato');
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '10000000-0000-4000-8000-000000000004'), 'editar otro dato no reabre la advertencia');
+-- Advertencias: devolver a pendiente, reabrir al cambiar la fecha, Enfermería no acepta.
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''pendiente_revision'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'admin devuelve a pendiente');
+select pg_temp.ok((select estado = 'pendiente_revision' and revisado_por is null and revisado_en is null from registros where id = '10000000-0000-4000-8000-000000000004'), 'al devolver se borra quién la aceptó');
+select pg_temp.como('00000000-0000-4000-8000-000000000006');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''10000000-0000-4000-8000-000000000004''') = 0, 'enfermería no acepta advertencias');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'admin la acepta de nuevo');
+select pg_temp.ok(pg_temp.filas('update registros set fecha_nacimiento = fecha_nacimiento - 1 where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'cambiar la fecha de nacimiento');
+select pg_temp.ok((select estado = 'pendiente_revision' and revisado_por is null from registros where id = '10000000-0000-4000-8000-000000000004'), 'cambiar la fecha reabre la advertencia');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'admin la acepta otra vez');
+select pg_temp.ok(pg_temp.filas('insert into pagos (iglesia_id, campamento_id, monto, detalle) values ((select id from iglesias where nombre = ''Aserrí''), (select id from campamentos where nombre = ''6-8 años''), 5000, ''Depósito'')') = 1, 'admin registra pago');
+select pg_temp.ok((select saldo = 18850 - 5000 and pagado = 5000 and staff = 1 from v_finanzas where iglesia = 'Aserrí' and campamento = '6-8 años'), 'saldo = costo total - pagos');
+select pg_temp.ok(pg_temp.filas('insert into pagos (iglesia_id, campamento_id, detalle) values ((select id from iglesias where nombre = ''Aserrí''), (select id from campamentos where nombre = ''6-8 años''), ''Comprobante pendiente'')') = 1, 'pago sin monto, con detalle');
+select pg_temp.falla('insert into pagos (iglesia_id, campamento_id, detalle) values (1, 1, ''  '')', 'pago sin monto ni detalle');
+select pg_temp.ok(pg_temp.filas('update pagos set monto = 3000 where detalle = ''Comprobante pendiente''') = 1, 'admin completa el monto de un pago');
+select pg_temp.ok((select pagado = 8000 from v_finanzas where iglesia = 'Aserrí' and campamento = '6-8 años'), 'el monto corregido suma');
+select pg_temp.falla('update pagos set monto = null, detalle = null where detalle = ''Comprobante pendiente''', 'editar no deja un pago vacío');
+select pg_temp.ok(pg_temp.filas('delete from pagos where detalle = ''Comprobante pendiente''') = 1, 'admin elimina un pago');
+select pg_temp.ok((select saldo = 18850 - 5000 and pagado = 5000 from v_finanzas where iglesia = 'Aserrí' and campamento = '6-8 años'), 'un pago sin monto no cambia el saldo');
+select pg_temp.ok((select total_sin_staff = 1 and total_general = 2 from v_asistencia where iglesia = 'Aserrí' and campamento = '6-8 años'), 'asistencia separa Staff');
+select pg_temp.ok((select cantidad_grupal = 4 and total_general = 4 and costo_total = 0 from v_asistencia where iglesia = 'Alajuela' and campamento = 'Obreros y pastores'), 'obreros suma cantidad con costo 0');
+select pg_temp.ok(pg_temp.filas('update costos set monto = 1') = 0, 'Admin 180 no cambia configuración');
+
+-- ── Admin Configuración ──
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('update costos set monto = 20000 where tipo = ''campista'' and campamento_id = (select id from campamentos where nombre = ''6-8 años'')') = 1, 'Admin Configuración cambia costos');
+select pg_temp.falla('update costos set monto = 5 where tipo = ''staff''', 'Staff no puede tener costo');
+select pg_temp.ok(pg_temp.filas('insert into iglesias (nombre) values (''Iglesia de prueba'')') = 1, 'Admin Configuración agrega iglesia');
+
+-- ── Documentos en Storage ──
+select pg_temp.como('00000000-0000-4000-8000-000000000002');
+select pg_temp.ok(pg_temp.filas('insert into storage.objects (bucket_id, name) values (''documentos'', ''10000000-0000-4000-8000-000000000001/permiso-firmado.pdf'')') = 1, 'sube documento de su registro');
+select pg_temp.falla('insert into storage.objects (bucket_id, name) values (''documentos'', ''10000000-0000-4000-8000-000000000003/permiso-firmado.pdf'')', 'no sube documento a registro de otra iglesia');
+select pg_temp.falla('insert into storage.objects (bucket_id, name) values (''documentos'', ''10000000-0000-4000-8000-000000000001/../otro.pdf'')', 'rechaza rutas fuera del formato');
+select pg_temp.ok(pg_temp.filas('update registros set permiso_path = ''10000000-0000-4000-8000-000000000001/permiso-firmado.pdf'' where id = ''10000000-0000-4000-8000-000000000001''') = 1, 'enlaza documento al registro');
+select pg_temp.falla('update registros set cedula_foto_path = ''10000000-0000-4000-8000-000000000003/cedula-x.jpg'' where id = ''10000000-0000-4000-8000-000000000001''', 'no enlaza documentos de otro registro');
+select pg_temp.falla('update registros set cedula_foto_path = ''10000000-0000-4000-8000-000000000001/cedula-nunca-subida.jpg'' where id = ''10000000-0000-4000-8000-000000000001''', 'no enlaza un documento que no se subió');
+select pg_temp.ok(pg_temp.filas('insert into storage.objects (bucket_id, name) values (''documentos'', ''10000000-0000-4000-8000-000000000001/cedula-borrar.jpg'')') = 1, 'sube un segundo documento');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''Ana María'' where id = ''10000000-0000-4000-8000-000000000001''') = 1, 'editar otros datos no revalida documentos');
+select pg_temp.como('00000000-0000-4000-8000-000000000003');
+select pg_temp.ok(pg_temp.cuenta('select * from storage.objects where bucket_id = ''documentos''') = 0, 'otra iglesia no ve el documento');
+select pg_temp.como('00000000-0000-4000-8000-000000000006');
+select pg_temp.ok(pg_temp.cuenta('select * from storage.objects where bucket_id = ''documentos''') = 2, 'enfermería ve los documentos');
+select pg_temp.falla('insert into storage.objects (bucket_id, name) values (''documentos'', ''10000000-0000-4000-8000-000000000001/cedula-x.jpg'')', 'enfermería no sube documentos');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''%/cedula-borrar.jpg''') = 0, 'enfermería no borra documentos');
+select pg_temp.como('00000000-0000-4000-8000-000000000003');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''%/cedula-borrar.jpg''') = 0, 'otra iglesia no borra documentos');
+select pg_temp.como('00000000-0000-4000-8000-000000000002');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''%/cedula-borrar.jpg''') = 1, 'su iglesia borra el documento');
+
+-- ── Recálculo de edades al cambiar el rango o la fecha de un campamento ──
+select pg_temp.sistema();
+select pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000020', 'Barva', '9-10 años', 'campista', 10));
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '10000000-0000-4000-8000-000000000020'), 'base: 10 años en 9-10 aprobado');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+update campamentos set edad_max = 9 where nombre = '9-10 años';
+select pg_temp.sistema();
+select pg_temp.ok((select estado = 'pendiente_revision' from registros where id = '10000000-0000-4000-8000-000000000020'), 'al achicar el rango queda pendiente');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+update registros set estado = 'aprobado' where id = '10000000-0000-4000-8000-000000000020';
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+update campamentos set fecha_inicio = current_date + 1, fecha_fin = current_date + 3 where nombre = '9-10 años';
+select pg_temp.sistema();
+select pg_temp.ok((select estado = 'aprobado' and revisado_por is not null from registros where id = '10000000-0000-4000-8000-000000000020'), 'aceptado por admin sigue aceptado si la edad no cambia');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+update campamentos set edad_max = 10 where nombre = '9-10 años';
+select pg_temp.sistema();
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '10000000-0000-4000-8000-000000000020'), 'al ampliar el rango vuelve a estar en rango');
+select pg_temp.ok((select edad = 9 from registros where id = '10000000-0000-4000-8000-000000000020')
+  or (select edad = 10 from registros where id = '10000000-0000-4000-8000-000000000020'), 'la edad se recalcula con la fecha de inicio');
+select pg_temp.falla('update campamentos set fecha_fin = ''2020-01-01'' where nombre = ''9-10 años''', 'la fecha de fin no puede ser anterior al inicio');
+
+-- ── Cuentas desde Configuración ──
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"x.general","rol":"admin"}]'')', 'Admin 180 no crea cuentas');
+select pg_temp.falla('select restablecer_contrasena(''prueba.ala.general'')', 'Admin 180 no restablece contraseñas');
+select pg_temp.falla('select documentos_guardados()', 'Admin 180 no lista los documentos para borrar');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"x.general","rol":"admin"}]'')', 'iglesia no crea cuentas');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+create temp table nuevas as
+  select * from crear_cuentas(jsonb_build_array(
+    jsonb_build_object('usuario', 'Prueba.Barva.C0608', 'rol', 'iglesia_campamento',
+      'iglesia_id', (select id from iglesias where nombre = 'Barva'), 'campamento_id', (select id from campamentos where nombre = '6-8 años')),
+    jsonb_build_object('usuario', 'prueba.barva.general', 'rol', 'iglesia_general', 'iglesia_id', (select id from iglesias where nombre = 'Barva'))));
+select pg_temp.ok((select count(*) = 2 and bool_and(contrasena ~ '^[a-zA-Z2-9]{4}(-[a-zA-Z2-9]{4}){3}$') and count(distinct contrasena) = 2 from nuevas), 'crea cuentas con contraseñas aleatorias');
+select pg_temp.sistema();
+select pg_temp.ok((select u.encrypted_password like '$2a$10$%' and u.encrypted_password = extensions.crypt(n.contrasena, u.encrypted_password)
+                   from nuevas n join auth.users u on u.email = n.usuario || '@usuarios.registro180.invalid' where n.usuario = 'prueba.barva.c0608'), 'guarda solo el hash bcrypt');
+select pg_temp.ok((select rol = 'iglesia_campamento' and activo from perfiles where usuario = 'prueba.barva.c0608'), 'crea el perfil con su alcance');
+select pg_temp.ok((select count(*) = 1 from auth.identities i join auth.users u on u.id = i.user_id where u.email = 'prueba.barva.general@usuarios.registro180.invalid'), 'crea la identidad de inicio de sesión');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"prueba.barva.general","rol":"iglesia_general","iglesia_id":1}]'')', 'no repite usuarios');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"prueba.sin.iglesia","rol":"iglesia_general"}]'')', 'valida el alcance del rol');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"mal usuario!","rol":"admin"}]'')', 'valida el formato del usuario');
+select pg_temp.sistema();
+select pg_temp.ok(not exists (select 1 from perfiles where usuario = 'prueba.sin.iglesia') and not exists (select 1 from auth.users where email like 'prueba.sin.iglesia@%'), 'un error no deja cuentas a medias');
+insert into auth.sessions (user_id) select user_id from perfiles where usuario = 'prueba.barva.general';
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+create temp table nueva_clave as select restablecer_contrasena('prueba.barva.general') as clave;
+select pg_temp.sistema();
+select pg_temp.ok((select u.encrypted_password = extensions.crypt(c.clave, u.encrypted_password) and c.clave <> n.contrasena
+                   from nueva_clave c, nuevas n, auth.users u where n.usuario = 'prueba.barva.general' and u.email = n.usuario || '@usuarios.registro180.invalid'), 'restablece la contraseña');
+select pg_temp.ok(not exists (select 1 from auth.sessions s join perfiles p on p.user_id = s.user_id where p.usuario = 'prueba.barva.general'), 'cierra las sesiones abiertas');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('update perfiles set activo = false where usuario = ''prueba.barva.general''') = 1, 'Admin Configuración desactiva una cuenta');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('update perfiles set activo = true where usuario = ''prueba.barva.general''') = 0, 'Admin 180 no reactiva cuentas');
+
+-- ── Cierre de temporada: documentos ──
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok((select count(*) from documentos_guardados()) = 1, 'lista los documentos guardados');
+select pg_temp.sistema();
+delete from storage.objects where name = '10000000-0000-4000-8000-000000000001/permiso-firmado.pdf';
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(desenlazar_documentos_borrados() >= 1, 'desenlaza las rutas sin archivo');
+select pg_temp.sistema();
+insert into storage.objects (bucket_id, name) values ('documentos', '99999999-0000-4000-8000-000000000000/permiso-suelto.pdf');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''99999999-%''') = 0, 'Admin 180 no borra archivos sueltos');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.cuenta('select * from storage.objects where name like ''99999999-%''') = 0, 'una iglesia no ve archivos sueltos');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''99999999-%''') = 1, 'Admin Configuración borra archivos sueltos');
+select pg_temp.ok((select permiso_path is null from registros where id = '10000000-0000-4000-8000-000000000001'), 'el registro vuelve a marcar que falta el permiso');
+
+select pg_temp.sistema();
+select 'TODAS LAS PRUEBAS PASARON' as resultado;
+rollback;
