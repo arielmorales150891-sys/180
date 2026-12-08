@@ -12,6 +12,7 @@ import { Finanzas } from './Finanzas';
 import { RegistrarPago } from './Pagos';
 import { Configuracion } from './Configuracion';
 import { Advertencias, contarPendientes } from './Advertencias';
+import { Marca } from './Marca';
 
 const ROLES = { iglesia_general: 'Iglesia', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180', admin_config: 'Admin Configuración', enfermeria: 'Enfermería (solo lectura)' };
 
@@ -103,8 +104,8 @@ export function App() {
   return (
     <>
       {!ampliada && (
-        <header className="barra-superior">
-          <a className="marca" href="#/"><img src={import.meta.env.BASE_URL + 'logo.png'} alt="180 grados" /><span>Registro de campistas</span></a>
+        <header className="barra-superior isla">
+          <Marca href="#/" />
           {menu.length > 0 && (
             <nav className="menu" aria-label="Panel de administración">
               {menu.map(([r, t]) => (
@@ -116,7 +117,7 @@ export function App() {
           )}
           <div className="usuario">
             <span><strong>{perfil.usuario}</strong><small>{ROLES[perfil.rol]} · {alcance}</small></span>
-            <button className="secundario" onClick={salir}>Salir</button>
+            <button className="isla-boton" onClick={salir}>Salir</button>
           </div>
         </header>
       )}
