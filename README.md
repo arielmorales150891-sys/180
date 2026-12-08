@@ -31,3 +31,7 @@ La aplicación se está reconstruyendo sobre Supabase (Postgres, Auth y Storage)
 Reglas principales: la edad se calcula a la fecha de inicio del campamento (o a la fecha de registro si no está definida); un campista fuera del rango de edad se guarda en estado `pendiente_revision` hasta que un admin lo acepte; Staff solo lo registra un admin y su costo es 0; el ID de registro son las iniciales de nombre y apellidos más un número de 6 dígitos.
 
 La hoja de usuarios con contraseñas no se guarda en el repositorio (`*.xlsx` está en `.gitignore`).
+
+### Cuentas de usuario
+
+`scripts/crear-cuentas.py` genera las cuentas a partir de la hoja «Usuarios» del Excel original (solo la relación cuenta → iglesia/campamento; sus contraseñas se ignoran). Produce contraseñas nuevas aleatorias, un SQL con solo los hashes bcrypt y un Excel privado para entregar a los coordinadores. Ninguno de esos archivos va al repositorio. Los usuarios inician sesión con su nombre de usuario; internamente el correo es `usuario@usuarios.registro180.invalid`, un dominio reservado que nunca recibe correos.
