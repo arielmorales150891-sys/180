@@ -8,7 +8,7 @@ export interface DatosFicha {
 
 const ROJO = '#ee3525', TINTA = '#1d1a18', GRIS = '#6b625c', LINEA = '#e8e2dc';
 const ANCHO = 1080, MARGEN = 64;
-const FUENTE = 'Montserrat, "Helvetica Neue", Arial, sans-serif';
+const FUENTE = '"Montserrat Variable", Montserrat, "Helvetica Neue", Arial, sans-serif';
 
 function partir(ctx: CanvasRenderingContext2D, texto: string, ancho: number): string[] {
   const lineas: string[] = [];
@@ -25,14 +25,34 @@ function partir(ctx: CanvasRenderingContext2D, texto: string, ancho: number): st
 }
 
 /** Dibuja la ficha. Con `ctx` nulo solo mide la altura necesaria. */
-function dibujar(ctx: CanvasRenderingContext2D, d: DatosFicha, pintar: boolean): number {
+/** Logo cargado de /public y pintado de blanco (se usa su transparencia como máscara). */
+async function logoBlanco(archivo: string): Promise<HTMLCanvasElement | null> {
+  const img = new Image();
+  img.src = import.meta.env.BASE_URL + archivo;
+  try { await img.decode(); } catch { return null; }
+  const c = Object.assign(document.createElement('canvas'), { width: img.naturalWidth, height: img.naturalHeight });
+  const x = c.getContext('2d')!;
+  x.drawImage(img, 0, 0);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+type Logos = { l180: HTMLCanvasElement | null; avance: HTMLCanvasElement | null };
+
+function dibujar(ctx: CanvasRenderingContext2D, d: DatosFicha, pintar: boolean, logos: Logos): number {
   const texto = (t: string, x: number, y: number, fuente: string, color: string) => {
     ctx.font = fuente; if (pintar) { ctx.fillStyle = color; ctx.fillText(t, x, y); }
   };
   if (pintar) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, ANCHO, ctx.canvas.height); ctx.fillStyle = ROJO; ctx.fillRect(0, 0, ANCHO, 150); }
   ctx.textBaseline = 'alphabetic';
-  texto('FICHA DE ENFERMERÍA', MARGEN, 70, `700 26px ${FUENTE}`, '#fff');
-  texto('Campamentos 180 · Compañerismo AVANCE', MARGEN, 110, `500 24px ${FUENTE}`, 'rgba(255,255,255,.9)');
+  texto('FICHA DE ENFERMERÍA', MARGEN, 85, `700 28px ${FUENTE}`, '#fff');
+  // Logos de 180 y AVANCE en blanco, a la derecha de la franja roja.
+  if (pintar) {
+    let x = ANCHO - MARGEN;
+    if (logos.avance) { const w = 84 * logos.avance.width / logos.avance.height; x -= w; ctx.drawImage(logos.avance, x, 33, w, 84); }
+    if (logos.avance && logos.l180) { x -= 26; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(x, 45, 2, 60); x -= 26; }
+    if (logos.l180) { const w = 58 * logos.l180.width / logos.l180.height; x -= w; ctx.drawImage(logos.l180, x, 46, w, 58); }
+  }
 
   let y = 220;
   ctx.font = `800 46px ${FUENTE}`;
@@ -64,12 +84,13 @@ function dibujar(ctx: CanvasRenderingContext2D, d: DatosFicha, pintar: boolean):
 
 export async function fichaPng(d: DatosFicha): Promise<Blob> {
   // Las variantes de Montserrat se cargan solo cuando se usan; se piden antes de dibujar.
-  await Promise.allSettled(['500', '600', '700', '800'].map(w => document.fonts.load(`${w} 26px Montserrat`)));
+  await Promise.allSettled(['500', '600', '700', '800'].map(w => document.fonts.load(`${w} 26px "Montserrat Variable"`)));
   const lienzo = document.createElement('canvas');
   lienzo.width = ANCHO; lienzo.height = 10;
   const ctx = lienzo.getContext('2d')!;
-  lienzo.height = dibujar(ctx, d, false);
-  dibujar(ctx, d, true);
+  const [l180, avance] = await Promise.all([logoBlanco('logo.png'), logoBlanco('avance.png')]);
+  lienzo.height = dibujar(ctx, d, false, { l180, avance });
+  dibujar(ctx, d, true, { l180, avance });
   return new Promise((ok, mal) => lienzo.toBlob(b => b ? ok(b) : mal(new Error('No se pudo crear la imagen')), 'image/png'));
 }
 
