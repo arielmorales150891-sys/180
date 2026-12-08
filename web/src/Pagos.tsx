@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
 import type { Catalogo } from './datos';
-import { colones, hoyCR, mensajeError } from './reglas';
+import { colones, hoyCR, mensajeError, montoPago } from './reglas';
 import { cargarFinanzas, fechaCorta, leerMonto, type Pago } from './resumen';
 
 /** Formulario de pago: iglesia, campamento, monto, fecha (hoy por defecto) y detalle libre. */
@@ -20,9 +20,11 @@ export function FormPago({ catalogo, iglesiaId, campamentoId, alGuardar, alCance
 
   async function guardar(ev: FormEvent) {
     ev.preventDefault();
-    const n = leerMonto(monto);
+    // El monto es opcional, pero un pago necesita al menos el monto o el detalle.
+    const n = monto.trim() ? leerMonto(monto) : null;
     if (!iglesia || !campamento) return setError('Elige la iglesia y el campamento.');
-    if (n === null) return setError('Escribe el monto en colones, por ejemplo 25000.');
+    if (monto.trim() && n === null) return setError('Escribe el monto en colones, por ejemplo 25000.');
+    if (n === null && !detalle.trim()) return setError('Escribe el monto o, si todavía no lo sabes, un detalle del pago.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return setError('La fecha no es válida.');
     setOcupado(true); setError('');
     const { data, error } = await supabase.from('pagos')
@@ -49,11 +51,11 @@ export function FormPago({ catalogo, iglesiaId, campamentoId, alGuardar, alCance
         </div>
       )}
       <div className="rejilla tres">
-        <div className="campo"><label htmlFor={'pago-monto' + sufijo}>Monto (₡)</label>
+        <div className="campo"><label htmlFor={'pago-monto' + sufijo}>Monto (₡) <span className="opcional">(opcional)</span></label>
           <input id={'pago-monto' + sufijo} inputMode="numeric" value={monto} onChange={e => setMonto(e.target.value)} placeholder="25000" autoFocus={compacto} /></div>
         <div className="campo"><label htmlFor={'pago-fecha' + sufijo}>Fecha</label>
           <input id={'pago-fecha' + sufijo} type="date" value={fecha} onChange={e => setFecha(e.target.value)} /></div>
-        <div className="campo"><label htmlFor={'pago-detalle' + sufijo}>Detalle <span className="opcional">(opcional)</span></label>
+        <div className="campo"><label htmlFor={'pago-detalle' + sufijo}>Detalle <span className="opcional">(obligatorio sin monto)</span></label>
           <input id={'pago-detalle' + sufijo} value={detalle} maxLength={500} onChange={e => setDetalle(e.target.value)} placeholder="Depósito, efectivo, comprobante…" /></div>
       </div>
       {error && <p className="resumen-errores" role="alert">{error}</p>}
@@ -72,7 +74,7 @@ export function ListaPagos({ catalogo, pagos, alBorrar, mostrarIglesia = true }:
   const [error, setError] = useState('');
   const nombre = (lista: { id: number; nombre: string }[], id: number) => lista.find(x => x.id === id)?.nombre ?? '—';
   async function borrar(p: Pago) {
-    if (!window.confirm(`¿Eliminar el pago de ${colones(p.monto)} del ${fechaCorta(p.fecha)}?`)) return;
+    if (!window.confirm(`¿Eliminar el pago ${p.monto === null ? 'sin monto' : 'de ' + colones(p.monto)} del ${fechaCorta(p.fecha)}?`)) return;
     const { error } = await supabase.from('pagos').delete().eq('id', p.id);
     if (error) setError(mensajeError(error)); else alBorrar(p.id);
   }
@@ -89,9 +91,9 @@ export function ListaPagos({ catalogo, pagos, alBorrar, mostrarIglesia = true }:
                 <td>{fechaCorta(p.fecha)}</td>
                 {mostrarIglesia && <td className="texto">{nombre(catalogo.iglesias, p.iglesia_id)}</td>}
                 <td className="texto">{nombre(catalogo.campamentos, p.campamento_id)}</td>
-                <td className="fuerte">{colones(p.monto)}</td>
+                <td className={p.monto === null ? 'sin-monto' : 'fuerte'}>{montoPago(p.monto)}</td>
                 <td className="texto detalle-pago">{p.detalle ?? ''}</td>
-                <td><button className="enlace peligro-texto" onClick={() => borrar(p)} aria-label={`Eliminar pago de ${colones(p.monto)}`}>Eliminar</button></td>
+                <td><button className="enlace peligro-texto" onClick={() => borrar(p)} aria-label={`Eliminar pago de ${montoPago(p.monto)}`}>Eliminar</button></td>
               </tr>
             ))}
           </tbody>
@@ -112,7 +114,7 @@ export function RegistrarPago({ catalogo }: { catalogo: Catalogo }) {
       <div className="tarjeta">
         <FormPago catalogo={catalogo} alGuardar={p => {
           setPagos(ps => [p, ...(ps ?? [])]);
-          setAviso(`Pago de ${colones(p.monto)} registrado para ${catalogo.iglesias.find(i => i.id === p.iglesia_id)?.nombre} · ${catalogo.campamentos.find(c => c.id === p.campamento_id)?.nombre}.`);
+          setAviso(`Pago ${p.monto === null ? 'sin monto' : 'de ' + colones(p.monto)} registrado para ${catalogo.iglesias.find(i => i.id === p.iglesia_id)?.nombre} · ${catalogo.campamentos.find(c => c.id === p.campamento_id)?.nombre}.`);
         }} />
         {aviso && <p className="exito" role="status">{aviso}</p>}
       </div>

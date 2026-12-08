@@ -263,3 +263,6 @@ fieldset:disabled .botones-opcion label { cursor: default; }
   .lista-advertencias li { flex-wrap: wrap; }
   .advertencia-acciones { width: 100%; padding-left: 2rem; }
 }
+
+/* Pago anotado sin monto */
+.tabla td.sin-monto { color: var(--tenue, #6b7280); font-style: italic; }

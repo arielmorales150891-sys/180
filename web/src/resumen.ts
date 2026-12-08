@@ -13,7 +13,7 @@ export interface FilaFinanzas {
   campistas: number; lideres: number; staff: number; total_general: number; costo_total: number; pagado: number; saldo: number;
 }
 export interface Pago {
-  id: string; iglesia_id: number; campamento_id: number; monto: number; fecha: string; detalle: string | null; creado_en: string;
+  id: string; iglesia_id: number; campamento_id: number; monto: number | null; fecha: string; detalle: string | null; creado_en: string;
 }
 
 export const COLUMNAS_ASISTENCIA = ['campistas_hombre', 'campistas_mujer', 'lideres_hombre', 'lideres_mujer', 'staff',

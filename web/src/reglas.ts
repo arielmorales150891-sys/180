@@ -99,6 +99,8 @@ export function costo(costos: Costo[], campamentoId: number | null, tipo: Tipo |
 }
 
 export const colones = (n: number) => '₡' + n.toLocaleString('es-CR').replace(/ | |,/g, ' ');
+/** Monto de un pago para mostrar; el monto es opcional. */
+export const montoPago = (n: number | null) => n === null ? 'sin monto' : colones(n);
 
 // ── Normalización y validación ──
 export const limpiar = (t: string) => t.replace(/\s+/g, ' ').trim();

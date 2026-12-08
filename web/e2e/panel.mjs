@@ -169,7 +169,24 @@ try {
   await admin.getByLabel('Iglesia', { exact: true }).selectOption({ label: 'Aserrí' });
   await admin.getByLabel('Campamento', { exact: true }).selectOption({ label: '6-8 años' });
   await admin.getByRole('button', { name: 'Registrar pago' }).click();
+  await admin.getByText('Escribe el monto o, si todavía no lo sabes, un detalle').waitFor();
+  await admin.getByLabel('Monto (₡)').fill('abc');
+  await admin.getByRole('button', { name: 'Registrar pago' }).click();
   await admin.getByText('Escribe el monto en colones').waitFor();
+
+  log('Registrar pago: sin monto, solo con detalle (no cambia el saldo)');
+  await admin.getByLabel('Monto (₡)').fill('');
+  await admin.getByLabel(/Detalle/).fill('Comprobante E2E pendiente');
+  await admin.getByRole('button', { name: 'Registrar pago' }).click();
+  await admin.getByText('Pago sin monto registrado para Aserrí · 6-8 años.').waitFor();
+  const filaSinMonto = admin.locator('tr', { hasText: 'Comprobante E2E pendiente' });
+  await filaSinMonto.locator('td.sin-monto', { hasText: 'sin monto' }).waitFor();
+  const [aserri] = await api(admin, 'GET', 'v_finanzas?select=pagado&iglesia=eq.Aserr%C3%AD&campamento=eq.6-8%20a%C3%B1os');
+  assert.equal(aserri?.pagado ?? 0, 0, 'un pago sin monto no suma');
+  await filaSinMonto.getByRole('button', { name: 'Eliminar pago de sin monto' }).click();
+  await filaSinMonto.waitFor({ state: 'detached' });
+
+  log('Registrar pago: con monto');
   await admin.getByLabel('Monto (₡)').fill('18850');
   await admin.getByLabel(/Detalle/).fill('Efectivo E2E');
   await admin.getByRole('button', { name: 'Registrar pago' }).click();

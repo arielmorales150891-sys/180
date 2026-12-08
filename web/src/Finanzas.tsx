@@ -106,7 +106,7 @@ export function Finanzas({ catalogo, iglesiaId, ampliada, ir }: {
                       <tr className="fila-form"><td colSpan={COLUMNAS_FINANZAS.length + 2}>
                         <p className="ayuda">Pago de {iglesia?.nombre} · {f.campamento}</p>
                         <FormPago compacto catalogo={catalogo} iglesiaId={f.iglesia_id} campamentoId={f.campamento_id} alCancelar={() => setPagando(null)}
-                          alGuardar={p => { setPagando(null); setAviso(`Pago de ${colones(p.monto)} registrado.`); recargar(); }} />
+                          alGuardar={p => { setPagando(null); setAviso(`Pago ${p.monto === null ? 'sin monto' : 'de ' + colones(p.monto)} registrado.`); recargar(); }} />
                       </td></tr>
                     )}
                   </Fragment>

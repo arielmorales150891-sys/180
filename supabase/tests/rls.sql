@@ -197,6 +197,9 @@ select pg_temp.ok((select estado = 'pendiente_revision' and revisado_por is null
 select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'admin la acepta otra vez');
 select pg_temp.ok(pg_temp.filas('insert into pagos (iglesia_id, campamento_id, monto, detalle) values ((select id from iglesias where nombre = ''Aserrí''), (select id from campamentos where nombre = ''6-8 años''), 5000, ''Depósito'')') = 1, 'admin registra pago');
 select pg_temp.ok((select saldo = 18850 - 5000 and pagado = 5000 and staff = 1 from v_finanzas where iglesia = 'Aserrí' and campamento = '6-8 años'), 'saldo = costo total - pagos');
+select pg_temp.ok(pg_temp.filas('insert into pagos (iglesia_id, campamento_id, detalle) values ((select id from iglesias where nombre = ''Aserrí''), (select id from campamentos where nombre = ''6-8 años''), ''Comprobante pendiente'')') = 1, 'pago sin monto, con detalle');
+select pg_temp.falla('insert into pagos (iglesia_id, campamento_id, detalle) values (1, 1, ''  '')', 'pago sin monto ni detalle');
+select pg_temp.ok((select saldo = 18850 - 5000 and pagado = 5000 from v_finanzas where iglesia = 'Aserrí' and campamento = '6-8 años'), 'un pago sin monto no cambia el saldo');
 select pg_temp.ok((select total_sin_staff = 1 and total_general = 2 from v_asistencia where iglesia = 'Aserrí' and campamento = '6-8 años'), 'asistencia separa Staff');
 select pg_temp.ok((select cantidad_grupal = 4 and total_general = 4 and costo_total = 0 from v_asistencia where iglesia = 'Alajuela' and campamento = 'Obreros y pastores'), 'obreros suma cantidad con costo 0');
 select pg_temp.ok(pg_temp.filas('update costos set monto = 1') = 0, 'Admin 180 no cambia configuración');
