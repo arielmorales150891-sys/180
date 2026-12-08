@@ -200,11 +200,19 @@ select pg_temp.falla('insert into storage.objects (bucket_id, name) values (''do
 select pg_temp.falla('insert into storage.objects (bucket_id, name) values (''documentos'', ''10000000-0000-4000-8000-000000000001/../otro.pdf'')', 'rechaza rutas fuera del formato');
 select pg_temp.ok(pg_temp.filas('update registros set permiso_path = ''10000000-0000-4000-8000-000000000001/permiso-firmado.pdf'' where id = ''10000000-0000-4000-8000-000000000001''') = 1, 'enlaza documento al registro');
 select pg_temp.falla('update registros set cedula_foto_path = ''10000000-0000-4000-8000-000000000003/cedula-x.jpg'' where id = ''10000000-0000-4000-8000-000000000001''', 'no enlaza documentos de otro registro');
+select pg_temp.falla('update registros set cedula_foto_path = ''10000000-0000-4000-8000-000000000001/cedula-nunca-subida.jpg'' where id = ''10000000-0000-4000-8000-000000000001''', 'no enlaza un documento que no se subió');
+select pg_temp.ok(pg_temp.filas('insert into storage.objects (bucket_id, name) values (''documentos'', ''10000000-0000-4000-8000-000000000001/cedula-borrar.jpg'')') = 1, 'sube un segundo documento');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''Ana María'' where id = ''10000000-0000-4000-8000-000000000001''') = 1, 'editar otros datos no revalida documentos');
 select pg_temp.como('00000000-0000-4000-8000-000000000003');
 select pg_temp.ok(pg_temp.cuenta('select * from storage.objects where bucket_id = ''documentos''') = 0, 'otra iglesia no ve el documento');
 select pg_temp.como('00000000-0000-4000-8000-000000000006');
-select pg_temp.ok(pg_temp.cuenta('select * from storage.objects where bucket_id = ''documentos''') = 1, 'enfermería ve el documento');
+select pg_temp.ok(pg_temp.cuenta('select * from storage.objects where bucket_id = ''documentos''') = 2, 'enfermería ve los documentos');
 select pg_temp.falla('insert into storage.objects (bucket_id, name) values (''documentos'', ''10000000-0000-4000-8000-000000000001/cedula-x.jpg'')', 'enfermería no sube documentos');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''%/cedula-borrar.jpg''') = 0, 'enfermería no borra documentos');
+select pg_temp.como('00000000-0000-4000-8000-000000000003');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''%/cedula-borrar.jpg''') = 0, 'otra iglesia no borra documentos');
+select pg_temp.como('00000000-0000-4000-8000-000000000002');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''%/cedula-borrar.jpg''') = 1, 'su iglesia borra el documento');
 
 select pg_temp.sistema();
 select 'TODAS LAS PRUEBAS PASARON' as resultado;

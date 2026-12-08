@@ -148,3 +148,30 @@ fieldset:disabled .botones-opcion label { cursor: default; }
   .seccion { padding: .9rem; }
   .acciones.barra .primario { flex: 1; }
 }
+
+/* ── Documentos ── */
+.seccion.documentos .leyenda { font-size: 1.05rem; margin: 0; }
+.documento { display: grid; gap: .5rem; align-content: start; min-width: 0; }
+.documento-cabeza { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.documento-cabeza .etiqueta { font-weight: 650; }
+.estado-doc { font-size: .78rem; font-weight: 650; padding: .1rem .55rem; border-radius: 999px; }
+.estado-doc.listo { background: #e3efe2; color: #1d5a32; }
+.estado-doc.nuevo { background: #e6eefb; color: #1e4486; }
+.estado-doc.quitar { background: var(--error-fondo); color: var(--error); }
+.estado-doc.falta { background: var(--aviso); color: #5a4300; border: 1px solid var(--aviso-borde); }
+.zona-subida { display: grid; gap: .2rem; place-items: center; text-align: center; min-height: 104px; padding: 1rem;
+  border: 2px dashed #bfc7bc; border-radius: 10px; background: #fafbf8; cursor: pointer; transition: background .15s, border-color .15s; }
+.zona-subida:hover, .zona-subida.arrastrando { background: #eef4ea; border-color: var(--verde); }
+.documento.falta .zona-subida { border-color: var(--aviso-borde); background: #fffbea; }
+.zona-titulo { font-weight: 650; }
+.oculto { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.zona-subida:has(+ .oculto:focus-visible) { outline: 3px solid var(--naranja); outline-offset: 2px; }
+.doc-archivo { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; border: 1px solid var(--borde); border-radius: 10px; padding: .6rem; background: #fff; }
+.doc-archivo img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: #eee; }
+.doc-icono { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 6px; background: #eef1ea; font-weight: 700; font-size: .8rem; color: var(--tenue); }
+.doc-datos { display: grid; flex: 1; min-width: 8rem; font-size: .9rem; }
+.doc-datos strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-datos span { color: var(--tenue); font-size: .82rem; }
+.doc-botones { display: flex; gap: .4rem; flex-wrap: wrap; }
+.doc-botones .secundario, .doc-archivo > .secundario { min-height: 38px; padding: .35rem .8rem; }
+.enlace { background: none; border: 0; padding: 0; color: var(--verde); text-decoration: underline; cursor: pointer; justify-self: start; font-weight: 600; }

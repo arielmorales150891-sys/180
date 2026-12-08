@@ -7,11 +7,16 @@ import {
   type Ficha, type Fila, type Perfil, type Tipo,
 } from './reglas';
 import type { Catalogo } from './datos';
+import { Documento, docVacio, type EstadoDoc } from './Documentos';
+import { borrar, CLASES, mensajeSubida, subir, type Clase } from './documentos';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const TIPOS: Record<Tipo, string> = { campista: 'Campista', lider: 'Líder', staff: 'Staff' };
 
-interface Guardado { id: string; codigo: string; estado: 'aprobado' | 'pendiente_revision' }
+interface Guardado { id: string; codigo: string; estado: 'aprobado' | 'pendiente_revision'; avisoDocs?: string }
+type Docs = Record<Clase, EstadoDoc>;
+const docsVacios = (): Docs => ({ permiso: docVacio(), cedula: docVacio() });
+const DOCS: Clase[] = ['permiso', 'cedula'];
 interface Original { actualizado_en: string; creado_en: string; codigo: string; estado: Guardado['estado'] }
 
 export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
@@ -29,6 +34,8 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   const [guardando, setGuardando] = useState(false);
   const [falla, setFalla] = useState('');
   const [guardado, setGuardado] = useState<Guardado | null>(null);
+  const [docs, setDocs] = useState<Docs>(docsVacios);
+  const [paso, setPaso] = useState('');
   const formulario = useRef<HTMLFormElement>(null);
   const soloLectura = !puedeEscribir(perfil.rol);
 
@@ -39,6 +46,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       else {
         setFicha(desdeFila(data as Fila));
         setOriginal({ actualizado_en: data.actualizado_en, creado_en: data.creado_en, codigo: data.codigo, estado: data.estado });
+        setDocs({ permiso: docVacio(data.permiso_path), cedula: docVacio(data.cedula_foto_path) });
       }
       setCargando(false);
     });
@@ -76,20 +84,68 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       return;
     }
     setGuardando(true);
+    setPaso('Guardando…');
     const fila = aFila(ficha, edad);
+    const campos = 'id,codigo,estado,actualizado_en';
     const consulta = registroId && original
-      ? supabase.from('registros').update(fila).eq('id', registroId).eq('actualizado_en', original.actualizado_en).select('id,codigo,estado')
-      : supabase.from('registros').insert(fila).select('id,codigo,estado');
+      ? supabase.from('registros').update(fila).eq('id', registroId).eq('actualizado_en', original.actualizado_en).select(campos)
+      : supabase.from('registros').insert(fila).select(campos);
     const { data, error } = await consulta;
+    if (error || !data?.length) {
+      setGuardando(false);
+      return setFalla(error ? mensajeError(error) : 'Otra persona modificó este registro mientras lo editabas. Vuelve a abrirlo para ver los cambios.');
+    }
+    const fila0 = data[0] as Guardado & { actualizado_en: string };
+    const avisoDocs = await guardarDocumentos(fila0.id, fila0.actualizado_en, n => setPaso(n));
     setGuardando(false);
-    if (error) return setFalla(mensajeError(error));
-    if (!data?.length) return setFalla('Otra persona modificó este registro mientras lo editabas. Vuelve a abrirlo para ver los cambios.');
-    setGuardado(data[0] as Guardado);
+    setPaso('');
+    setGuardado({ ...fila0, avisoDocs });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /** Sube los documentos nuevos, enlaza las rutas al registro y borra los que se reemplazaron o quitaron.
+   *  Devuelve un aviso si algo no se pudo hacer (el registro ya quedó guardado). */
+  async function guardarDocumentos(id: string, actualizadoEn: string, avisar: (t: string) => void): Promise<string | undefined> {
+    const cambios: Partial<Record<'permiso_path' | 'cedula_foto_path', string | null>> = {};
+    const subidos: string[] = [], viejos: string[] = [], fallas: string[] = [];
+    for (const clase of DOCS) {
+      const d = docs[clase];
+      if (d.nuevo) {
+        avisar(`Subiendo ${CLASES[clase].titulo.toLowerCase()}…`);
+        try {
+          const ruta = await subir(id, clase, d.nuevo);
+          subidos.push(ruta);
+          cambios[CLASES[clase].columna] = ruta;
+          if (d.actual) viejos.push(d.actual);
+        } catch (err) {
+          fallas.push(`${CLASES[clase].titulo}: ${mensajeSubida(err)}`);
+        }
+      } else if (d.quitar && d.actual) {
+        cambios[CLASES[clase].columna] = null;
+        viejos.push(d.actual);
+      }
+    }
+    if (Object.keys(cambios).length) {
+      const { data, error } = await supabase.from('registros').update(cambios).eq('id', id).eq('actualizado_en', actualizadoEn).select('id');
+      if (error || !data?.length) {
+        await borrar(subidos).catch(() => {});
+        return 'El registro se guardó, pero los documentos no se pudieron enlazar. Ábrelo de nuevo y vuelve a adjuntarlos.';
+      }
+      await borrar(viejos).catch(() => {}); // si falla, quedan archivos sueltos sin enlace, que nadie ve en la app
+      setDocs(ds => {
+        const n = { ...ds };
+        for (const c of DOCS) if (CLASES[c].columna in cambios) n[c] = docVacio(cambios[CLASES[c].columna] ?? null);
+        return n;
+      });
+    }
+    if (fallas.length) return `El registro se guardó, pero no se pudo subir: ${fallas.join('; ')}. Ábrelo de nuevo para intentarlo otra vez.`;
+  }
+
   async function eliminar() {
-    if (!registroId || !window.confirm('¿Eliminar este registro? Esta acción no se puede deshacer.')) return;
+    if (!registroId || !window.confirm('¿Eliminar este registro y sus documentos? Esta acción no se puede deshacer.')) return;
+    // Primero los archivos: después de borrar el registro, nadie tendría permiso sobre ellos.
+    try { await borrar(DOCS.map(c => docs[c].actual)); }
+    catch { return setFalla('No se pudieron borrar los documentos del registro. Intenta de nuevo.'); }
     const { error } = await supabase.from('registros').delete().eq('id', registroId);
     if (error) setFalla(mensajeError(error)); else alTerminar();
   }
@@ -101,11 +157,12 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       <p className="sello">Registro guardado</p>
       <h2>{ficha.nombre} {ficha.apellido} {ficha.segundo_apellido}</h2>
       <p className="codigo">ID de registro <strong>{guardado.codigo}</strong></p>
+      {guardado.avisoDocs && <p className="resumen-errores" role="alert">{guardado.avisoDocs}</p>}
       {guardado.estado === 'pendiente_revision' && (
         <p className="aviso-edad">La edad no corresponde al campamento elegido. El registro quedó <strong>pendiente de revisión</strong> hasta que la administración lo acepte.</p>
       )}
       <div className="acciones">
-        {!registroId && <button className="primario" onClick={() => { setGuardado(null); setIntentado(false); setFicha({ ...fichaVacia(perfil), iglesia_id: ficha.iglesia_id, campamento_id: ficha.campamento_id }); }}>Registrar otra persona</button>}
+        {!registroId && <button className="primario" onClick={() => { setGuardado(null); setIntentado(false); setDocs(docsVacios()); setFicha({ ...fichaVacia(perfil), iglesia_id: ficha.iglesia_id, campamento_id: ficha.campamento_id }); }}>Registrar otra persona</button>}
         <button className="secundario" onClick={alTerminar}>Volver a la lista</button>
       </div>
     </section>
@@ -253,12 +310,25 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
         )}
       </fieldset>
 
+      {(ficha.tipo === 'campista' || docs.permiso.actual || docs.cedula.actual) && (
+        <section className="seccion documentos" aria-labelledby="titulo-documentos">
+          <h3 className="leyenda" id="titulo-documentos">Documentos</h3>
+          {ficha.tipo === 'campista' && !soloLectura && (
+            <p className="ayuda">Puedes guardar sin ellos, pero el registro quedará marcado hasta que se adjunten. Se guardan en un espacio privado.</p>
+          )}
+          <div className="rejilla">
+            {DOCS.map(c => <Documento key={c} clase={c} estado={docs[c]} soloLectura={soloLectura} advertir={ficha.tipo === 'campista'}
+              cambiar={d => setDocs(ds => ({ ...ds, [c]: d }))} />)}
+          </div>
+        </section>
+      )}
+
       {intentado && cantidadErrores > 0 && (
         <p className="resumen-errores" role="alert">Faltan o hay que corregir {cantidadErrores} {cantidadErrores === 1 ? 'dato' : 'datos'}. Están marcados en rojo.</p>
       )}
       {falla && <p className="resumen-errores" role="alert">{falla}</p>}
       <div className="acciones barra">
-        {!soloLectura && <button className="primario" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : registroId ? 'Guardar cambios' : 'Guardar registro'}</button>}
+        {!soloLectura && <button className="primario" type="submit" disabled={guardando}>{guardando ? paso || 'Guardando…' : registroId ? 'Guardar cambios' : 'Guardar registro'}</button>}
         <button className="secundario" type="button" onClick={alTerminar}>{soloLectura ? 'Volver' : 'Cancelar'}</button>
         {registroId && !soloLectura && <button className="peligro" type="button" onClick={eliminar}>Eliminar</button>}
       </div>

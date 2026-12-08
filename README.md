@@ -49,3 +49,13 @@ npm run build && npm run preview          # versión de producción
 Prueba de punta a punta contra Supabase (crea registros con apellido «Prueba-E2E», que hay que borrar después):
 `E2E_CLAVES='{"usuario":"contraseña",…}' node e2e/flujo.mjs [carpeta-capturas]`, con la app servida en el puerto 5180.
 Las contraseñas salen del archivo privado de cuentas; nunca se guardan en el repositorio.
+
+### Documentos (Permiso firmado y Foto de cédula)
+
+- Se adjuntan desde el formulario del registro (foto, PDF o Word, máximo 10 MB). En el celular se puede tomar la foto directamente.
+- Las fotos grandes se reducen en el navegador antes de subirlas (máximo 2000 px, JPEG), para que pesen ~10 veces menos.
+- Van al bucket privado `documentos`, en la carpeta del registro. Solo se abren con enlaces firmados que vencen a los 10 minutos; el bucket no tiene URL pública.
+- Quien puede ver el registro puede ver sus documentos (su iglesia o campamento, la administración y Enfermería); solo quien puede editarlo los sube, reemplaza o quita. Enfermería no puede cambiarlos.
+- Si faltan en un campista, el registro se guarda igual y queda marcado en la lista.
+- Al reemplazar, quitar o eliminar el registro, se borran los archivos anteriores.
+- Prueba de punta a punta: `node e2e/documentos.mjs <carpeta-con-archivos-de-prueba> [carpeta-capturas]` (ver el encabezado del script).
