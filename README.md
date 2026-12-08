@@ -19,3 +19,15 @@ El administrador general consulta todas las iglesias y crea claves desde **Admin
 ## Verificar
 
 `npm test` comprueba inscripción, límites de edad, aislamiento, invitaciones y edición concurrente. `npm run build` genera la versión para Sites. En Sites, los registros se conservan en almacenamiento privado con un espacio por iglesia y la cuenta propietaria identificada por `ADMIN_EMAIL` puede generar una clave de administración desde la pantalla de ingreso. Los datos y las claves se configuran en el servidor privado.
+
+## Nueva versión sobre Supabase (en construcción)
+
+La aplicación se está reconstruyendo sobre Supabase (Postgres, Auth y Storage). La versión anterior (`server/`, `public/`) se mantiene hasta que la nueva interfaz la reemplace.
+
+- `supabase/migrations/`: esquema, datos iniciales (33 iglesias, 8 campamentos, costos) y bucket privado `documentos`. Toda la seguridad por iglesia, campamento y rol se aplica en la base de datos con RLS.
+- `supabase/tests/rls.sql`: pruebas de aislamiento y reglas del formulario. Corren dentro de una transacción que se revierte, tanto en local como en el proyecto real.
+- `npm run test:db`: levanta un Postgres temporal, aplica las migraciones y corre las pruebas (requiere los binarios de PostgreSQL y no se puede ejecutar como root).
+
+Reglas principales: la edad se calcula a la fecha de inicio del campamento (o a la fecha de registro si no está definida); un campista fuera del rango de edad se guarda en estado `pendiente_revision` hasta que un admin lo acepte; Staff solo lo registra un admin y su costo es 0; el ID de registro son las iniciales de nombre y apellidos más un número de 6 dígitos.
+
+La hoja de usuarios con contraseñas no se guarda en el repositorio (`*.xlsx` está en `.gitignore`).
