@@ -104,7 +104,7 @@ export function App() {
     <>
       {!ampliada && (
         <header className="barra-superior">
-          <a className="marca" href="#/"><img src="/logo.png" alt="180 grados" /><span>Registro de campistas</span></a>
+          <a className="marca" href="#/"><img src={import.meta.env.BASE_URL + 'logo.png'} alt="180 grados" /><span>Registro de campistas</span></a>
           {menu.length > 0 && (
             <nav className="menu" aria-label="Panel de administración">
               {menu.map(([r, t]) => (

@@ -84,3 +84,8 @@ Fechas 2027 cargadas (la edad se calcula a la fecha de inicio): 17-19 años 8–
 Prueba de punta a punta: `node e2e/panel.mjs <carpeta-con-archivos-de-prueba> [carpeta-capturas]`. Crea cuentas, un campamento y una iglesia de prueba: al terminar, corre `e2e/limpiar.sql` en el editor SQL de Supabase.
 
 Prueba de las advertencias: `node e2e/advertencias.mjs [carpeta-capturas]`. Borra sus propios registros al terminar.
+
+### Publicación (GitHub Pages)
+
+La app se publica sola en https://arielmorales150891-sys.github.io/180/ cada vez que cambia `web/` en `main` (`.github/workflows/publicar-web.yml`: instala, corre las pruebas, construye y publica).
+Se configura una sola vez en GitHub: Settings → Pages → Source: «GitHub Actions».
