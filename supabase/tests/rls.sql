@@ -47,7 +47,7 @@ returns text language sql as $$
       'campamento_id', format('(select id from public.campamentos where nombre = %L)', p_campamento),
       'tipo', quote_literal(p_tipo),
       'nombre', quote_literal('Ána'), 'apellido', quote_literal('Pérez'), 'segundo_apellido', quote_literal('Mora'),
-      'telefono', quote_literal('8888-1234'), 'genero', quote_literal('mujer'),
+      'telefono', quote_literal('8888-1234'), 'telefono_de', quote_literal('Madre'), 'genero', quote_literal('mujer'),
       'fecha_nacimiento', quote_literal((current_date - make_interval(years => p_edad, months => 1))::date),
       'encargado_nombre', quote_literal('María Mora'), 'cedula', quote_literal('1-0234-0567'),
       'padecimientos', 'false', 'alergias', 'false',
@@ -95,6 +95,10 @@ insert into public.pagos (iglesia_id, campamento_id, monto) values
 -- Código de registro: 3 iniciales sin tildes + 6 dígitos.
 select pg_temp.ok((select codigo ~ '^APM[0-9]{6}$' from registros where id = '10000000-0000-4000-8000-000000000001'), 'código de registro con iniciales APM');
 select pg_temp.ok((select telefono = '88881234' and edad = 7 and estado = 'aprobado' from registros where id = '10000000-0000-4000-8000-000000000001'), 'normaliza teléfono, calcula edad y aprueba edad en rango');
+-- Teléfono de menores: hay que indicar de quién es.
+select pg_temp.falla(pg_temp.ficha('10000000-0000-4000-8000-0000000000f1', 'Alajuela', '6-8 años', 'campista', 7, '{"telefono_de": "null"}'), 'menor sin indicar de quién es el teléfono');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-0000000000f2', 'Alajuela', '20-25 años', 'campista', 22, '{"telefono_de": "null"}')) = 1, 'mayor de edad no necesita indicar de quién es el teléfono');
+delete from public.registros where id = '10000000-0000-4000-8000-0000000000f2';
 
 -- ── Iglesia general (Alajuela) ──
 select pg_temp.como('00000000-0000-4000-8000-000000000001');

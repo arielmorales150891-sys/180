@@ -385,3 +385,5 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
   box-shadow: 0 8px 20px rgba(255, 122, 47, .35); transition: transform .15s, box-shadow .15s, filter .15s;
 }
 .primario.naranja:hover { background: linear-gradient(135deg, #ff7a2f, var(--rojo)); filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 10px 24px rgba(255, 122, 47, .45); }
+.acciones-lista { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.titulo-con-accion { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }

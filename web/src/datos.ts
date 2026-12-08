@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { Campamento, Costo, Iglesia, Perfil } from './reglas';
+import type { RegistroCompleto } from './exportarLista';
 
 export interface Catalogo { iglesias: Iglesia[]; campamentos: Campamento[]; costos: Costo[] }
 
@@ -32,4 +33,15 @@ export async function cargarRegistros(): Promise<FilaLista[]> {
     .order('apellido').order('nombre');
   if (error) throw error;
   return data as FilaLista[];
+}
+
+/** Todos los datos de los registros que la cuenta puede ver (la seguridad de la base filtra por iglesia y campamento). */
+export async function cargarInscritos(): Promise<RegistroCompleto[]> {
+  const { data, error } = await supabase.from('registros').select(
+    'id,codigo,iglesia_id,campamento_id,tipo,nombre,apellido,segundo_apellido,genero,fecha_nacimiento,edad,telefono,telefono_de,' +
+    'encargado_nombre,cedula,limites_actividades,padecimientos,padecimientos_detalle,alergias,alergias_detalle,' +
+    'emergencia1_nombre,emergencia1_telefono,emergencia2_nombre,emergencia2_telefono,autoriza_traslado,' +
+    'retiro1_nombre,retiro1_telefono,retiro2_nombre,retiro2_telefono,estado');
+  if (error) throw error;
+  return data as unknown as RegistroCompleto[];
 }

@@ -17,6 +17,8 @@ export type SiNo = boolean | null;
 export interface Ficha {
   iglesia_id: number | null; campamento_id: number | null; tipo: Tipo | null;
   nombre: string; apellido: string; segundo_apellido: string; telefono: string; genero: Genero | null;
+  /** Menores: de quién es el teléfono (una de DUENOS_TELEFONO) y, si es «Otra persona», quién. */
+  telefono_de: string; telefono_de_otro: string;
   dia: string; mes: string; anio: string;
   encargado_nombre: string; cedula: string;
   limites_actividades: string[];
@@ -33,7 +35,7 @@ export const puedeEscribir = (rol: Rol) => rol !== 'enfermeria';
 export function fichaVacia(perfil: Perfil): Ficha {
   return {
     iglesia_id: perfil.iglesia_id, campamento_id: perfil.campamento_id, tipo: null,
-    nombre: '', apellido: '', segundo_apellido: '', telefono: '', genero: null, dia: '', mes: '', anio: '',
+    nombre: '', apellido: '', segundo_apellido: '', telefono: '', telefono_de: '', telefono_de_otro: '', genero: null, dia: '', mes: '', anio: '',
     encargado_nombre: '', cedula: '', limites_actividades: [], padecimientos: null, padecimientos_detalle: '',
     alergias: null, alergias_detalle: [], emergencia1_nombre: '', emergencia1_telefono: '',
     emergencia2_nombre: '', emergencia2_telefono: '', autoriza_traslado: null,
@@ -76,8 +78,14 @@ export function fueraDeRango(edad: number | null, tipo: Tipo | null, c: Campamen
 export function camposVisibles(tipo: Tipo | null, edad: number | null) {
   const campista = tipo === 'campista';
   const menor = campista && (edad === null || edad < 18);
-  return { encargado: campista, retiro: menor, cedulaDelEncargado: menor };
+  // De quién es el teléfono: cualquier menor de edad (o un campista sin fecha todavía).
+  const telefonoDe = edad !== null ? edad < 18 : campista;
+  return { encargado: campista, retiro: menor, cedulaDelEncargado: menor, telefonoDe };
 }
+
+/** Opciones para «¿De quién es este teléfono?» (menores de edad). */
+export const DUENOS_TELEFONO = ['Propio', 'Madre', 'Padre', 'Encargado legal', 'Otra persona'] as const;
+export const OTRA_PERSONA = 'Otra persona';
 
 export function tiposDisponibles(rol: Rol, c: Campamento | undefined): Tipo[] {
   const base: Tipo[] = c ? c.tipos_permitidos : ['campista', 'lider', 'staff'];
@@ -128,6 +136,11 @@ export function validar(f: Ficha, c: Campamento | undefined, referencia: string)
 
   const nacimiento = fechaISO(f.dia, f.mes, f.anio);
   const edad = nacimiento ? edadEn(nacimiento, referencia) : null;
+  if (camposVisibles(f.tipo, edad).telefonoDe) {
+    if (!f.telefono_de) e.telefono_de = 'Indica de quién es este teléfono.';
+    else if (f.telefono_de === OTRA_PERSONA && !limpiar(f.telefono_de_otro)) e.telefono_de_otro = 'Escribe de quién es el teléfono.';
+    else if (limpiar(f.telefono_de_otro).length > 60) e.telefono_de_otro = 'Máximo 60 caracteres.';
+  }
   if (!f.dia || !f.mes || !f.anio) e.fecha = 'Completa día, mes y año de nacimiento.';
   else if (!nacimiento) e.fecha = 'Esa fecha no existe.';
   else if (edad === null) e.fecha = 'La fecha de nacimiento no puede ser futura.';
@@ -174,6 +187,7 @@ export function aFila(f: Ficha, edad: number | null) {
     iglesia_id: f.iglesia_id!, campamento_id: f.campamento_id!, tipo: f.tipo!,
     nombre: limpiar(f.nombre), apellido: limpiar(f.apellido), segundo_apellido: limpiar(f.segundo_apellido),
     telefono: soloTelefono(f.telefono), genero: f.genero!,
+    telefono_de: ver.telefonoDe ? (f.telefono_de === OTRA_PERSONA ? limpiar(f.telefono_de_otro) : f.telefono_de) || null : null,
     fecha_nacimiento: fechaISO(f.dia, f.mes, f.anio)!,
     encargado_nombre: ver.encargado ? o(f.encargado_nombre) : null,
     cedula: ver.encargado ? f.cedula.replace(/\s/g, '').toUpperCase() : null,
@@ -196,6 +210,7 @@ export function desdeFila(r: Fila): Ficha {
   return {
     iglesia_id: r.iglesia_id, campamento_id: r.campamento_id, tipo: r.tipo,
     nombre: r.nombre, apellido: r.apellido, segundo_apellido: r.segundo_apellido, telefono: r.telefono, genero: r.genero,
+    ...telefonoDeGuardado(r.telefono_de),
     dia: String(Number(dia)), mes: String(Number(mes)), anio,
     encargado_nombre: s(r.encargado_nombre), cedula: s(r.cedula), limites_actividades: r.limites_actividades ?? [],
     padecimientos: r.padecimientos, padecimientos_detalle: s(r.padecimientos_detalle),
@@ -206,6 +221,13 @@ export function desdeFila(r: Fila): Ficha {
     retiro1_nombre: s(r.retiro1_nombre), retiro1_telefono: s(r.retiro1_telefono),
     retiro2_nombre: s(r.retiro2_nombre), retiro2_telefono: s(r.retiro2_telefono),
   };
+}
+
+/** Valor guardado de «telefono_de» → opción elegida y, si no es una de las fijas, el texto de «Otra persona». */
+export function telefonoDeGuardado(v: string | null): Pick<Ficha, 'telefono_de' | 'telefono_de_otro'> {
+  if (!v) return { telefono_de: '', telefono_de_otro: '' };
+  return (DUENOS_TELEFONO as readonly string[]).includes(v) && v !== OTRA_PERSONA
+    ? { telefono_de: v, telefono_de_otro: '' } : { telefono_de: OTRA_PERSONA, telefono_de_otro: v };
 }
 
 /** Lista editable (actividades, alergias): agrega un ítem sin duplicados (ignorando mayúsculas y tildes). */
@@ -220,6 +242,7 @@ export function agregarItem(lista: string[], texto: string): string[] {
 const RESTRICCIONES: Record<string, string> = {
   campista_encargado: 'Falta el nombre del encargado legal o la cédula.',
   menor_retiro: 'Para menores de edad falta el contacto de retiro.',
+  menor_telefono_de: 'Para menores de edad indica de quién es el teléfono.',
   retiro2_completo: 'El segundo contacto de retiro necesita nombre y teléfono.',
   emergencia2_completo: 'El segundo contacto de emergencia necesita nombre y teléfono.',
   padecimientos_detalle_requerido: 'Falta el detalle de los padecimientos.',
