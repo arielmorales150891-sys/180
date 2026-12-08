@@ -1,5 +1,5 @@
 :root {
-  --tinta: #141414; --verde: #1a1a1a; --verde-oscuro: #000; --papel: #faf8f6; --oxido: #ee3525; --naranja: #ff7a6b;
+  --tinta: #141414; --verde: #1a1a1a; --verde-oscuro: #000; --papel: #faf8f6; --oxido: #ee3525; --naranja: #ff8a3d;
   --rojo: #ee3525; --rojo-oscuro: #d02719; --rojo-suave: #fdeceb;
   --borde: #e5e0dc; --tenue: #6b6460; --error: #b3261e; --error-fondo: #fdeceb; --aviso: #fff4c2; --aviso-borde: #e0b400;
   --salud: #fff6f3; --salud-borde: #e9b8a6;
@@ -360,3 +360,21 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
   .barra-superior .menu { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .barra-superior .menu a { white-space: nowrap; }
 }
+
+/* ── Fondo del panel: degradado cálido (naranja → rojo 180) y el 180 como marca de agua ── */
+.fondo-app {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(ellipse 65% 55% at 0% 0%, rgba(255, 138, 61, .26), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 100% 100%, rgba(238, 53, 37, .16), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 85% 15%, rgba(255, 186, 120, .18), transparent 70%),
+    linear-gradient(180deg, #fffaf6, #faf5f1);
+}
+.fondo-app .marca-agua {
+  position: absolute; width: min(68vw, 960px); right: -5vw; bottom: -3vh; transform: rotate(-8deg);
+  background: linear-gradient(135deg, var(--naranja), var(--rojo)); opacity: .07;
+}
+@media (max-width: 720px) {
+  .fondo-app .marca-agua { width: 125vw; right: -32vw; bottom: 4vh; opacity: .06; }
+}
+@media print { .fondo-app { display: none; } }
