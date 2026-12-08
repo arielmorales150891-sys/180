@@ -80,7 +80,11 @@ export function Login() {
         </form>
       </section>
 
-      <footer className="pie">Campamentos 180 · Compañerismo AVANCE</footer>
+      <footer className="pie">
+        <Logo180 className="pie-180" titulo="Campamentos 180" />
+        <span className="pie-separador" />
+        <span className="logo-avance" role="img" aria-label="Compañerismo AVANCE" />
+      </footer>
     </div>
   );
 }
