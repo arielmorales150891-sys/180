@@ -10,6 +10,7 @@ import type { Catalogo } from './datos';
 import { Documento, docVacio, type EstadoDoc } from './Adjunto';
 import { borrar, CLASES, mensajeSubida, subir, type Clase } from './documentos';
 import { compartirImagen, fichaPng } from './fichaImagen';
+import { NotasEnfermeria, notaVacia, type Nota } from './NotasEnfermeria';
 
 const fechaLarga = (iso: string) => { const [a, m, d] = iso.split('-').map(Number); return `${d} de ${MESES[m - 1]} de ${a}`; };
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -38,6 +39,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   const [guardado, setGuardado] = useState<Guardado | null>(null);
   const [docs, setDocs] = useState<Docs>(docsVacios);
   const [paso, setPaso] = useState('');
+  const [nota, setNota] = useState<Nota>(notaVacia);
   const formulario = useRef<HTMLFormElement>(null);
   const soloLectura = !puedeEscribir(perfil.rol);
 
@@ -207,6 +209,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
             ['Contacto 1', contacto(ficha.emergencia1_nombre, ficha.emergencia1_telefono)],
             ...(ficha.emergencia2_nombre ? [['Contacto 2', contacto(ficha.emergencia2_nombre, ficha.emergencia2_telefono)] as [string, string]] : []),
             ['Autoriza traslado', siNo(ficha.autoriza_traslado)]] },
+          ...(nota.texto.trim() ? [{ titulo: 'Notas de Enfermería', filas: [['', nota.texto.trim()] as [string, string]] }] : []),
         ],
       });
       await compartirImagen(blob, `Ficha ${original?.codigo ?? nombre}.png`, `Ficha de ${nombre}`);
@@ -348,6 +351,8 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
         <ListaEditable id="limites_actividades" etiqueta="Límite en actividades" opcional items={ficha.limites_actividades}
           cambiar={cambiar('limites_actividades')} ejemplo="correr, nadar" unidad={['actividad', 'actividades']} error={e.limites_actividades} deshabilitado={soloLectura} />
       </fieldset>
+
+      {esEnfermeria && registroId && <NotasEnfermeria registroId={registroId} nota={nota} cambiar={setNota} />}
 
       <fieldset className="seccion" disabled={soloLectura}>
         <legend>Contactos de emergencia</legend>
