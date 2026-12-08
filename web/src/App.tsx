@@ -11,6 +11,7 @@ import { Asistencia } from './Asistencia';
 import { Finanzas } from './Finanzas';
 import { RegistrarPago } from './Pagos';
 import { Configuracion } from './Configuracion';
+import { Advertencias, contarPendientes } from './Advertencias';
 
 const ROLES = { iglesia_general: 'Iglesia', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180', admin_config: 'Admin Configuración', enfermeria: 'Enfermería (solo lectura)' };
 
@@ -37,6 +38,7 @@ export function App() {
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
   const [falla, setFalla] = useState('');
   const { ruta, params, completa } = useRuta();
+  const [pendientes, setPendientes] = useState<number | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSesion(data.session));
@@ -53,6 +55,16 @@ export function App() {
       .catch(() => setFalla('No se pudo cargar la información. Revisa tu conexión y recarga la página.'));
   }, [userId]);
   const recargarCatalogo = useCallback(() => cargarCatalogo().then(setCatalogo), []);
+  // Contador de advertencias pendientes en el menú (se actualiza al navegar).
+  const esAdminPerfil = !!perfil && esAdmin(perfil.rol);
+  const contar = useCallback(() => { contarPendientes().then(setPendientes).catch(() => {}); }, []);
+  useEffect(() => { if (esAdminPerfil) contar(); }, [esAdminPerfil, completa, contar]);
+  useEffect(() => {
+    if (!esAdminPerfil) return;
+    const alVolver = () => { if (document.visibilityState === 'visible') contar(); };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => document.removeEventListener('visibilitychange', alVolver);
+  }, [esAdminPerfil, contar]);
 
   if (sesion === undefined) return null;
   if (!sesion) return <Login />;
@@ -71,7 +83,7 @@ export function App() {
   const pIglesia = numero(params.get('iglesia')), pCampamento = numero(params.get('campamento'));
 
   const menu: [string, string][] = admin ? [
-    ['/asistencia', 'Asistencia'], ['/', 'Campistas'], ['/finanzas', 'Finanzas'], ['/pago', 'Registrar pago'],
+    ['/asistencia', 'Asistencia'], ['/', 'Campistas'], ['/advertencias', 'Advertencias'], ['/finanzas', 'Finanzas'], ['/pago', 'Registrar pago'],
     ['/obreros', 'Obreros y pastores'], ...(config ? [['/configuracion', 'Configuración'] as [string, string]] : []),
   ] : [];
   const activo = (r: string) => r === '/' ? ruta === '/' || ruta === '/campistas' || ruta.startsWith('/registro') || ruta === '/nuevo' : ruta === r;
@@ -82,6 +94,7 @@ export function App() {
   else if (ruta.startsWith('/registro/')) contenido = <Formulario key={ruta} perfil={perfil} catalogo={catalogo} registroId={ruta.slice(10)} alTerminar={() => history.length > 1 ? history.back() : ir('/')} />;
   else if (admin && ruta === '/asistencia') contenido = <Asistencia key={completa} catalogo={catalogo} iglesiaId={pIglesia} ir={ir} />;
   else if (admin && ruta === '/finanzas') contenido = <Finanzas key={completa} catalogo={catalogo} iglesiaId={pIglesia} ampliada={ampliada} ir={ir} />;
+  else if (admin && ruta === '/advertencias') contenido = <Advertencias catalogo={catalogo} abrir={id => ir('/registro/' + id)} alCambiar={contar} />;
   else if (admin && ruta === '/pago') contenido = <RegistrarPago catalogo={catalogo} />;
   else if (config && ruta === '/configuracion') contenido = <Configuracion perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} />;
   else contenido = <Lista key={completa} perfil={perfil} catalogo={catalogo} abrir={id => ir('/registro/' + id)} nuevo={() => ir('/nuevo')}
@@ -94,7 +107,11 @@ export function App() {
           <a className="marca" href="#/"><img src="/logo.png" alt="180 grados" /><span>Registro de campistas</span></a>
           {menu.length > 0 && (
             <nav className="menu" aria-label="Panel de administración">
-              {menu.map(([r, t]) => <a key={r} href={'#' + r} className={activo(r) ? 'activo' : ''} aria-current={activo(r) ? 'page' : undefined}>{t}</a>)}
+              {menu.map(([r, t]) => (
+                <a key={r} href={'#' + r} className={activo(r) ? 'activo' : ''} aria-current={activo(r) ? 'page' : undefined}>
+                  {t}{r === '/advertencias' && !!pendientes && <span className="insignia" aria-label={`${pendientes} pendientes`}>{pendientes}</span>}
+                </a>
+              ))}
             </nav>
           )}
           <div className="usuario">

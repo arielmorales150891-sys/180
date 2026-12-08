@@ -136,3 +136,13 @@ describe('listas editables y errores', () => {
     expect(mensajeError({ code: '23514', message: 'La fecha de nacimiento no es válida.' })).toBe('La fecha de nacimiento no es válida.');
   });
 });
+
+describe('diferenciaEdad', () => {
+  it('dice cuánto se sale del rango', async () => {
+    const { diferenciaEdad } = await import('./reglas');
+    expect(diferenciaEdad(12, 6, 8)).toBe('4 años mayor');
+    expect(diferenciaEdad(5, 6, 8)).toBe('1 año menor');
+    expect(diferenciaEdad(7, 6, 8)).toBeNull();
+    expect(diferenciaEdad(30, null, null)).toBeNull();
+  });
+});

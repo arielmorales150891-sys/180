@@ -66,6 +66,7 @@ Menú para Admin 180 y Admin Configuración:
 
 - **Asistencia**: tabla por iglesia y campamento (campistas y líderes por género, Staff, Obreros y pastores, totales y costo), con subtotal por iglesia y total general. Un clic en la iglesia abre su detalle; un clic en el campamento abre sus campistas. Se exporta a Excel.
 - **Campistas**: la lista de registros, con filtros por campamento e iglesia.
+- **Advertencias**: campistas cuya edad (a la fecha de inicio del campamento) no corresponde al rango. El menú muestra cuántas hay pendientes. Se aceptan una por una, varias a la vez o desde la ficha del registro, y se pueden devolver a pendiente. La pestaña «Aceptadas» dice quién aceptó cada una y cuándo. Si cambia la fecha de nacimiento, el campamento o el tipo, la advertencia se reabre. Las iglesias ven sus registros pendientes resaltados en amarillo, pero solo la administración puede aceptarlos; la base de datos lo impide aunque se intente por la API.
 - **Finanzas**: por iglesia, costo total, pagado y saldo. En el detalle de una iglesia se agrega un pago a cada línea iglesia/campamento y se ven y anulan sus pagos. Exporta a Excel (resumen, detalle y pagos) y se abre en una pestaña ampliada.
 - **Registrar pago**: iglesia, campamento, monto, fecha (hoy por defecto) y detalle libre.
 - **Configuración** (solo Admin Configuración):
@@ -81,3 +82,5 @@ Enfermería y las cuentas de iglesia no ven el panel. La base de datos también 
 Fechas 2027 cargadas (la edad se calcula a la fecha de inicio): 17-19 años 8–10 ene · 13-14 años 11–13 ene · 11-12 años 14–16 ene · 9-10 años 16–17 ene · 6-8 años 18 ene · 15-16 años 19–21 ene · 20-25 años 22–24 ene · Obreros y pastores 25–29 ene.
 
 Prueba de punta a punta: `node e2e/panel.mjs <carpeta-con-archivos-de-prueba> [carpeta-capturas]`. Crea cuentas, un campamento y una iglesia de prueba: al terminar, corre `e2e/limpiar.sql` en el editor SQL de Supabase.
+
+Prueba de las advertencias: `node e2e/advertencias.mjs [carpeta-capturas]`. Borra sus propios registros al terminar.

@@ -185,6 +185,16 @@ select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' wher
 select pg_temp.ok((select estado = 'aprobado' and revisado_por = '00000000-0000-4000-8000-000000000004' from registros where id = '10000000-0000-4000-8000-000000000004'), 'advertencia aceptada queda registrada');
 select pg_temp.ok(pg_temp.filas('update registros set nombre = ''Beatriz'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'editar otro dato');
 select pg_temp.ok((select estado = 'aprobado' from registros where id = '10000000-0000-4000-8000-000000000004'), 'editar otro dato no reabre la advertencia');
+-- Advertencias: devolver a pendiente, reabrir al cambiar la fecha, Enfermería no acepta.
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''pendiente_revision'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'admin devuelve a pendiente');
+select pg_temp.ok((select estado = 'pendiente_revision' and revisado_por is null and revisado_en is null from registros where id = '10000000-0000-4000-8000-000000000004'), 'al devolver se borra quién la aceptó');
+select pg_temp.como('00000000-0000-4000-8000-000000000006');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''10000000-0000-4000-8000-000000000004''') = 0, 'enfermería no acepta advertencias');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'admin la acepta de nuevo');
+select pg_temp.ok(pg_temp.filas('update registros set fecha_nacimiento = fecha_nacimiento - 1 where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'cambiar la fecha de nacimiento');
+select pg_temp.ok((select estado = 'pendiente_revision' and revisado_por is null from registros where id = '10000000-0000-4000-8000-000000000004'), 'cambiar la fecha reabre la advertencia');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''10000000-0000-4000-8000-000000000004''') = 1, 'admin la acepta otra vez');
 select pg_temp.ok(pg_temp.filas('insert into pagos (iglesia_id, campamento_id, monto, detalle) values ((select id from iglesias where nombre = ''Aserrí''), (select id from campamentos where nombre = ''6-8 años''), 5000, ''Depósito'')') = 1, 'admin registra pago');
 select pg_temp.ok((select saldo = 18850 - 5000 and pagado = 5000 and staff = 1 from v_finanzas where iglesia = 'Aserrí' and campamento = '6-8 años'), 'saldo = costo total - pagos');
 select pg_temp.ok((select total_sin_staff = 1 and total_general = 2 from v_asistencia where iglesia = 'Aserrí' and campamento = '6-8 años'), 'asistencia separa Staff');

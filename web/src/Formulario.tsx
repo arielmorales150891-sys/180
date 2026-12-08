@@ -18,7 +18,7 @@ interface Guardado { id: string; codigo: string; estado: 'aprobado' | 'pendiente
 type Docs = Record<Clase, EstadoDoc>;
 const docsVacios = (): Docs => ({ permiso: docVacio(), cedula: docVacio() });
 const DOCS: Clase[] = ['permiso', 'cedula'];
-interface Original { actualizado_en: string; creado_en: string; codigo: string; estado: Guardado['estado'] }
+interface Original { actualizado_en: string; creado_en: string; codigo: string; estado: Guardado['estado']; revisado_en: string | null }
 
 export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   perfil: Perfil; catalogo: Catalogo; registroId?: string; alTerminar: () => void;
@@ -46,7 +46,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       if (error || !data) setFalla('No se encontró el registro o no tienes acceso a él.');
       else {
         setFicha(desdeFila(data as Fila));
-        setOriginal({ actualizado_en: data.actualizado_en, creado_en: data.creado_en, codigo: data.codigo, estado: data.estado });
+        setOriginal({ actualizado_en: data.actualizado_en, creado_en: data.creado_en, codigo: data.codigo, estado: data.estado, revisado_en: data.revisado_en });
         setDocs({ permiso: docVacio(data.permiso_path), cedula: docVacio(data.cedula_foto_path) });
       }
       setCargando(false);
@@ -142,6 +142,17 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
     if (fallas.length) return `El registro se guardó, pero no se pudo subir: ${fallas.join('; ')}. Ábrelo de nuevo para intentarlo otra vez.`;
   }
 
+  /** Solo administración: acepta la advertencia de edad sin tocar los demás datos del formulario. */
+  async function aceptarEdad() {
+    if (!registroId || !original) return;
+    setFalla('');
+    const { data, error } = await supabase.from('registros').update({ estado: 'aprobado' })
+      .eq('id', registroId).eq('actualizado_en', original.actualizado_en).select('actualizado_en,estado,revisado_en');
+    if (error) return setFalla(mensajeError(error));
+    if (!data?.length) return setFalla('Otra persona modificó este registro mientras lo veías. Vuelve a abrirlo.');
+    setOriginal(o => o && { ...o, ...data[0] });
+  }
+
   async function eliminar() {
     if (!registroId || !window.confirm('¿Eliminar este registro y sus documentos? Esta acción no se puede deshacer.')) return;
     // Primero los archivos: después de borrar el registro, nadie tendría permiso sobre ellos.
@@ -182,7 +193,14 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
         {precio !== null && <p className="costo">Costo <strong>{colones(precio)}</strong></p>}
       </header>
       {original?.estado === 'pendiente_revision' && (
-        <p className="aviso-edad">⚠ Este registro está <strong>pendiente de revisión</strong>: la edad no corresponde al campamento.</p>
+        <div className="aviso-edad con-accion">
+          <p>⚠ Este registro está <strong>pendiente de revisión</strong>: la edad no corresponde al campamento.
+            {!esAdmin(perfil.rol) && ' Solo la administración puede aceptarlo.'}</p>
+          {esAdmin(perfil.rol) && <button type="button" className="primario chico" onClick={aceptarEdad}>Aceptar edad</button>}
+        </div>
+      )}
+      {original?.estado === 'aprobado' && original.revisado_en && advertenciaEdad && (
+        <p className="aviso-aceptado">✓ La administración aceptó la edad fuera de rango.</p>
       )}
 
       <fieldset className="seccion" disabled={soloLectura}>

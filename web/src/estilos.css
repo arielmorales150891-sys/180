@@ -243,3 +243,23 @@ fieldset:disabled .botones-opcion label { cursor: default; }
 }
 .tabla thead th:first-child { background: #f4f6f1; }
 .tabla th.texto { text-align: left; }
+
+/* ── Advertencias ── */
+.insignia { display: inline-block; min-width: 1.35rem; margin-left: .35rem; padding: 0 .35rem; border-radius: 999px; background: var(--aviso-borde);
+  color: #2e2300; font-size: .74rem; font-weight: 800; text-align: center; line-height: 1.35rem; }
+.barra-seleccion { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; }
+.lista-advertencias { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.lista-advertencias li { display: flex; gap: .8rem; align-items: flex-start; padding: .8rem 1rem; border-radius: 10px; border: 1px solid var(--borde); background: #fff; }
+.lista-advertencias li.pendiente { background: var(--aviso); border-color: var(--aviso-borde); }
+.lista-advertencias li > input { width: 20px; height: 20px; margin-top: .2rem; accent-color: var(--verde); flex: none; }
+.advertencia-datos { flex: 1; min-width: 0; display: grid; gap: .1rem; }
+.advertencia-datos .nombre { font-weight: 700; font-size: 1rem; }
+.advertencia-datos .detalle { color: var(--tenue); font-size: .86rem; }
+.edad-fuera { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .93rem; }
+.advertencia-acciones { flex: none; }
+.aviso-edad.con-accion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.aviso-aceptado { background: #e3efe2; color: #1d5a32; border-radius: 10px; padding: .6rem .9rem; font-size: .92rem; font-weight: 600; }
+@media (max-width: 720px) {
+  .lista-advertencias li { flex-wrap: wrap; }
+  .advertencia-acciones { width: 100%; padding-left: 2rem; }
+}

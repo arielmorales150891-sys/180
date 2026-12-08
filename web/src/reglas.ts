@@ -234,3 +234,11 @@ export function mensajeError(err: { code?: string; message?: string } | null | u
   if (/fetch|network/i.test(err.message ?? '')) return 'Sin conexión. Revisa tu internet e intenta de nuevo.';
   return 'No se pudo guardar. Intenta de nuevo.';
 }
+
+/** Cuánto se sale una edad del rango del campamento: «2 años mayor», «1 año menor»; null si está dentro. */
+export function diferenciaEdad(edad: number, min: number | null, max: number | null): string | null {
+  const plural = (n: number) => `${n} ${n === 1 ? 'año' : 'años'}`;
+  if (max !== null && edad > max) return `${plural(edad - max)} mayor`;
+  if (min !== null && edad < min) return `${plural(min - edad)} menor`;
+  return null;
+}
