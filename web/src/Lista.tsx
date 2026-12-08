@@ -31,7 +31,7 @@ export function Lista({ perfil, catalogo, abrir, nuevo, iglesiaInicial, campamen
     <section className="lista">
       <div className="lista-encabezado">
         <h2>{esAdmin(perfil.rol) || perfil.rol === 'enfermeria' ? 'Campistas' : 'Registros'}</h2>
-        {puedeEscribir(perfil.rol) && <button className="primario" onClick={nuevo}>+ Nuevo registro</button>}
+        {puedeEscribir(perfil.rol) && <button className="primario naranja" onClick={nuevo}>+ Nuevo registro</button>}
       </div>
       {campamentos.length > 1 && (
         <nav className="pestanas" aria-label="Campamentos">
