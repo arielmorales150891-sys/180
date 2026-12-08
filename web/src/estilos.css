@@ -277,7 +277,7 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 .isla-portada { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 20; }
 .heroe {
   min-height: min(100svh, 860px); display: flex; align-items: center; padding: 7.5rem 7vw 4rem; color: #fff; position: relative; isolation: isolate;
-  background: #111 url('/paisaje.jpg') center / cover no-repeat; border-bottom: 5px solid var(--rojo); overflow: hidden;
+  background: #111 url('/fondo.jpg') 60% 40% / cover no-repeat; border-bottom: 5px solid var(--rojo); overflow: hidden;
 }
 .heroe::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
