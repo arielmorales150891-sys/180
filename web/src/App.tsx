@@ -12,7 +12,7 @@ import { Finanzas } from './Finanzas';
 import { RegistrarPago } from './Pagos';
 import { Configuracion } from './Configuracion';
 import { Advertencias, contarPendientes } from './Advertencias';
-import { Marca } from './Marca';
+import { Logo180, Marca } from './Marca';
 
 const ROLES = { iglesia_general: 'Iglesia', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180', admin_config: 'Admin Configuración', enfermeria: 'Enfermería (solo lectura)' };
 
@@ -103,6 +103,7 @@ export function App() {
 
   return (
     <>
+      <div className="fondo-app" aria-hidden="true"><Logo180 className="marca-agua" /></div>
       {!ampliada && (
         <header className="barra-superior isla">
           <Marca href="#/" />
