@@ -183,8 +183,30 @@ try {
   await filaSinMonto.locator('td.sin-monto', { hasText: 'sin monto' }).waitFor();
   const [aserri] = await api(admin, 'GET', 'v_finanzas?select=pagado&iglesia=eq.Aserr%C3%AD&campamento=eq.6-8%20a%C3%B1os');
   assert.equal(aserri?.pagado ?? 0, 0, 'un pago sin monto no suma');
-  await filaSinMonto.getByRole('button', { name: 'Eliminar pago de sin monto' }).click();
-  await filaSinMonto.waitFor({ state: 'detached' });
+
+  log('Editar pago: completar el monto y corregir el campamento');
+  await filaSinMonto.getByRole('button', { name: 'Editar pago de sin monto' }).click();
+  const edicion = admin.locator('tr.fila-form');
+  assert.equal(await edicion.getByLabel('Detalle').inputValue(), 'Comprobante E2E pendiente');
+  await edicion.getByLabel('Monto (₡)').fill('5000');
+  await edicion.getByLabel('Campamento', { exact: true }).selectOption({ label: '9-10 años' });
+  await edicion.getByLabel('Detalle').fill('Comprobante E2E recibido');
+  await edicion.getByRole('button', { name: 'Guardar cambios' }).click();
+  await admin.getByText(/^Pago de ₡5.000 actualizado\.$/).waitFor();
+  await edicion.waitFor({ state: 'detached' });
+  const filaEditada = admin.locator('tr', { hasText: 'Comprobante E2E recibido' });
+  await filaEditada.getByText('9-10 años').waitFor();
+  const [editado] = await api(admin, 'GET', 'v_finanzas?select=pagado&iglesia=eq.Aserr%C3%AD&campamento=eq.9-10%20a%C3%B1os');
+  assert.equal(editado.pagado, 5000, 'el monto corregido ya suma');
+  log('Editar pago: no se puede dejar sin monto ni detalle');
+  await filaEditada.getByRole('button', { name: /Editar pago/ }).click();
+  await edicion.getByLabel('Monto (₡)').fill('');
+  await edicion.getByLabel('Detalle').fill('');
+  await edicion.getByRole('button', { name: 'Guardar cambios' }).click();
+  await edicion.getByText('Escribe el monto o, si todavía no lo sabes, un detalle').waitFor();
+  await edicion.getByRole('button', { name: 'Cancelar' }).click();
+  await filaEditada.getByRole('button', { name: /Eliminar pago/ }).click();
+  await filaEditada.waitFor({ state: 'detached' });
 
   log('Registrar pago: con monto');
   await admin.getByLabel('Monto (₡)').fill('18850');

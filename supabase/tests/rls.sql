@@ -108,6 +108,7 @@ select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', '
 select pg_temp.falla('update registros set iglesia_id = (select id from iglesias where nombre = ''Aserrí'') where id = ''10000000-0000-4000-8000-000000000001''', 'no puede mover un registro a otra iglesia');
 select pg_temp.ok(pg_temp.cuenta('select * from pagos') = 0, 'iglesia no ve pagos');
 select pg_temp.falla('insert into pagos (iglesia_id, campamento_id, monto) values (1, 1, 5)', 'iglesia no registra pagos');
+select pg_temp.ok(pg_temp.filas('update pagos set monto = 1') = 0 and pg_temp.filas('delete from pagos') = 0, 'iglesia no edita ni borra pagos');
 select pg_temp.ok(pg_temp.cuenta('select * from perfiles') = 1, 'cada usuario ve solo su perfil');
 select pg_temp.ok(pg_temp.filas('update perfiles set rol = ''admin'', iglesia_id = null') = 0, 'no puede ascenderse a admin');
 select pg_temp.ok(pg_temp.filas('update costos set monto = 1') = 0, 'iglesia no cambia costos');
@@ -170,6 +171,7 @@ select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', '
 select pg_temp.ok(pg_temp.filas('update registros set nombre = ''X''') = 0, 'enfermería no edita');
 select pg_temp.ok(pg_temp.filas('delete from registros') = 0, 'enfermería no borra');
 select pg_temp.ok(pg_temp.cuenta('select * from pagos') = 0, 'enfermería no ve pagos');
+select pg_temp.ok(pg_temp.filas('update pagos set monto = 1') = 0 and pg_temp.filas('delete from pagos') = 0, 'enfermería no edita ni borra pagos');
 
 -- ── Obreros y pastores: solo cantidad ──
 select pg_temp.como('00000000-0000-4000-8000-000000000008');
@@ -199,6 +201,10 @@ select pg_temp.ok(pg_temp.filas('insert into pagos (iglesia_id, campamento_id, m
 select pg_temp.ok((select saldo = 18850 - 5000 and pagado = 5000 and staff = 1 from v_finanzas where iglesia = 'Aserrí' and campamento = '6-8 años'), 'saldo = costo total - pagos');
 select pg_temp.ok(pg_temp.filas('insert into pagos (iglesia_id, campamento_id, detalle) values ((select id from iglesias where nombre = ''Aserrí''), (select id from campamentos where nombre = ''6-8 años''), ''Comprobante pendiente'')') = 1, 'pago sin monto, con detalle');
 select pg_temp.falla('insert into pagos (iglesia_id, campamento_id, detalle) values (1, 1, ''  '')', 'pago sin monto ni detalle');
+select pg_temp.ok(pg_temp.filas('update pagos set monto = 3000 where detalle = ''Comprobante pendiente''') = 1, 'admin completa el monto de un pago');
+select pg_temp.ok((select pagado = 8000 from v_finanzas where iglesia = 'Aserrí' and campamento = '6-8 años'), 'el monto corregido suma');
+select pg_temp.falla('update pagos set monto = null, detalle = null where detalle = ''Comprobante pendiente''', 'editar no deja un pago vacío');
+select pg_temp.ok(pg_temp.filas('delete from pagos where detalle = ''Comprobante pendiente''') = 1, 'admin elimina un pago');
 select pg_temp.ok((select saldo = 18850 - 5000 and pagado = 5000 from v_finanzas where iglesia = 'Aserrí' and campamento = '6-8 años'), 'un pago sin monto no cambia el saldo');
 select pg_temp.ok((select total_sin_staff = 1 and total_general = 2 from v_asistencia where iglesia = 'Aserrí' and campamento = '6-8 años'), 'asistencia separa Staff');
 select pg_temp.ok((select cantidad_grupal = 4 and total_general = 4 and costo_total = 0 from v_asistencia where iglesia = 'Alajuela' and campamento = 'Obreros y pastores'), 'obreros suma cantidad con costo 0');

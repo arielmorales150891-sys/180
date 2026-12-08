@@ -123,7 +123,8 @@ export function Finanzas({ catalogo, iglesiaId, ampliada, ir }: {
       {iglesiaId !== null && datos && (
         <>
           <h3 className="subtitulo">Pagos de {iglesia?.nombre}</h3>
-          <ListaPagos catalogo={catalogo} pagos={pagos} mostrarIglesia={false} alBorrar={() => { setAviso('Pago eliminado.'); recargar(); }} />
+          <ListaPagos catalogo={catalogo} pagos={pagos} mostrarIglesia={false} alBorrar={() => { setAviso('Pago eliminado.'); recargar(); }}
+            alEditar={() => { setAviso('Pago actualizado.'); recargar(); }} />
         </>
       )}
     </section>

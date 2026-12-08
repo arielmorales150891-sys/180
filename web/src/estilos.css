@@ -266,3 +266,5 @@ fieldset:disabled .botones-opcion label { cursor: default; }
 
 /* Pago anotado sin monto */
 .tabla td.sin-monto { color: var(--tenue, #6b7280); font-style: italic; }
+.tabla td.acciones-pago { white-space: nowrap; }
+.tabla td.acciones-pago .enlace + .enlace { margin-left: .8rem; }
