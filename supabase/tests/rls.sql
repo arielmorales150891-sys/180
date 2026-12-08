@@ -82,6 +82,10 @@ insert into public.perfiles (user_id, usuario, rol, iglesia_id, campamento_id, a
   ('00000000-0000-4000-8000-000000000009', 'prueba.ala.inactivo', 'iglesia_general', (select id from iglesias where nombre = 'Alajuela'), null, false);
 
 -- ── Datos base (como sistema) ──
+-- Fechas cargadas en la migración: se verifican y se quitan para que las edades no dependan del día en que corre la prueba.
+select pg_temp.ok((select fecha_inicio = '2027-01-11' and fecha_fin = '2027-01-13' and cuenta = 'c1314' from campamentos where nombre = '13-14 años'), 'fechas y código de cuenta del campamento');
+select pg_temp.ok((select fecha_inicio = fecha_fin from campamentos where nombre = '6-8 años'), '6-8 años dura un día');
+update public.campamentos set fecha_inicio = null, fecha_fin = null;
 select pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000001', 'Alajuela', '6-8 años', 'campista', 7));
 select pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000002', 'Alajuela', '9-10 años', 'campista', 9));
 select pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000003', 'Aserrí', '6-8 años', 'campista', 8));
@@ -213,6 +217,82 @@ select pg_temp.como('00000000-0000-4000-8000-000000000003');
 select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''%/cedula-borrar.jpg''') = 0, 'otra iglesia no borra documentos');
 select pg_temp.como('00000000-0000-4000-8000-000000000002');
 select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''%/cedula-borrar.jpg''') = 1, 'su iglesia borra el documento');
+
+-- ── Recálculo de edades al cambiar el rango o la fecha de un campamento ──
+select pg_temp.sistema();
+select pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-000000000020', 'Barva', '9-10 años', 'campista', 10));
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '10000000-0000-4000-8000-000000000020'), 'base: 10 años en 9-10 aprobado');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+update campamentos set edad_max = 9 where nombre = '9-10 años';
+select pg_temp.sistema();
+select pg_temp.ok((select estado = 'pendiente_revision' from registros where id = '10000000-0000-4000-8000-000000000020'), 'al achicar el rango queda pendiente');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+update registros set estado = 'aprobado' where id = '10000000-0000-4000-8000-000000000020';
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+update campamentos set fecha_inicio = current_date + 1, fecha_fin = current_date + 3 where nombre = '9-10 años';
+select pg_temp.sistema();
+select pg_temp.ok((select estado = 'aprobado' and revisado_por is not null from registros where id = '10000000-0000-4000-8000-000000000020'), 'aceptado por admin sigue aceptado si la edad no cambia');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+update campamentos set edad_max = 10 where nombre = '9-10 años';
+select pg_temp.sistema();
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '10000000-0000-4000-8000-000000000020'), 'al ampliar el rango vuelve a estar en rango');
+select pg_temp.ok((select edad = 9 from registros where id = '10000000-0000-4000-8000-000000000020')
+  or (select edad = 10 from registros where id = '10000000-0000-4000-8000-000000000020'), 'la edad se recalcula con la fecha de inicio');
+select pg_temp.falla('update campamentos set fecha_fin = ''2020-01-01'' where nombre = ''9-10 años''', 'la fecha de fin no puede ser anterior al inicio');
+
+-- ── Cuentas desde Configuración ──
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"x.general","rol":"admin"}]'')', 'Admin 180 no crea cuentas');
+select pg_temp.falla('select restablecer_contrasena(''prueba.ala.general'')', 'Admin 180 no restablece contraseñas');
+select pg_temp.falla('select documentos_guardados()', 'Admin 180 no lista los documentos para borrar');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"x.general","rol":"admin"}]'')', 'iglesia no crea cuentas');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+create temp table nuevas as
+  select * from crear_cuentas(jsonb_build_array(
+    jsonb_build_object('usuario', 'Prueba.Barva.C0608', 'rol', 'iglesia_campamento',
+      'iglesia_id', (select id from iglesias where nombre = 'Barva'), 'campamento_id', (select id from campamentos where nombre = '6-8 años')),
+    jsonb_build_object('usuario', 'prueba.barva.general', 'rol', 'iglesia_general', 'iglesia_id', (select id from iglesias where nombre = 'Barva'))));
+select pg_temp.ok((select count(*) = 2 and bool_and(contrasena ~ '^[a-zA-Z2-9]{4}(-[a-zA-Z2-9]{4}){3}$') and count(distinct contrasena) = 2 from nuevas), 'crea cuentas con contraseñas aleatorias');
+select pg_temp.sistema();
+select pg_temp.ok((select u.encrypted_password like '$2a$10$%' and u.encrypted_password = extensions.crypt(n.contrasena, u.encrypted_password)
+                   from nuevas n join auth.users u on u.email = n.usuario || '@usuarios.registro180.invalid' where n.usuario = 'prueba.barva.c0608'), 'guarda solo el hash bcrypt');
+select pg_temp.ok((select rol = 'iglesia_campamento' and activo from perfiles where usuario = 'prueba.barva.c0608'), 'crea el perfil con su alcance');
+select pg_temp.ok((select count(*) = 1 from auth.identities i join auth.users u on u.id = i.user_id where u.email = 'prueba.barva.general@usuarios.registro180.invalid'), 'crea la identidad de inicio de sesión');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"prueba.barva.general","rol":"iglesia_general","iglesia_id":1}]'')', 'no repite usuarios');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"prueba.sin.iglesia","rol":"iglesia_general"}]'')', 'valida el alcance del rol');
+select pg_temp.falla('select * from crear_cuentas(''[{"usuario":"mal usuario!","rol":"admin"}]'')', 'valida el formato del usuario');
+select pg_temp.sistema();
+select pg_temp.ok(not exists (select 1 from perfiles where usuario = 'prueba.sin.iglesia') and not exists (select 1 from auth.users where email like 'prueba.sin.iglesia@%'), 'un error no deja cuentas a medias');
+insert into auth.sessions (user_id) select user_id from perfiles where usuario = 'prueba.barva.general';
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+create temp table nueva_clave as select restablecer_contrasena('prueba.barva.general') as clave;
+select pg_temp.sistema();
+select pg_temp.ok((select u.encrypted_password = extensions.crypt(c.clave, u.encrypted_password) and c.clave <> n.contrasena
+                   from nueva_clave c, nuevas n, auth.users u where n.usuario = 'prueba.barva.general' and u.email = n.usuario || '@usuarios.registro180.invalid'), 'restablece la contraseña');
+select pg_temp.ok(not exists (select 1 from auth.sessions s join perfiles p on p.user_id = s.user_id where p.usuario = 'prueba.barva.general'), 'cierra las sesiones abiertas');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('update perfiles set activo = false where usuario = ''prueba.barva.general''') = 1, 'Admin Configuración desactiva una cuenta');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('update perfiles set activo = true where usuario = ''prueba.barva.general''') = 0, 'Admin 180 no reactiva cuentas');
+
+-- ── Cierre de temporada: documentos ──
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok((select count(*) from documentos_guardados()) = 1, 'lista los documentos guardados');
+select pg_temp.sistema();
+delete from storage.objects where name = '10000000-0000-4000-8000-000000000001/permiso-firmado.pdf';
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(desenlazar_documentos_borrados() >= 1, 'desenlaza las rutas sin archivo');
+select pg_temp.sistema();
+insert into storage.objects (bucket_id, name) values ('documentos', '99999999-0000-4000-8000-000000000000/permiso-suelto.pdf');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''99999999-%''') = 0, 'Admin 180 no borra archivos sueltos');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.cuenta('select * from storage.objects where name like ''99999999-%''') = 0, 'una iglesia no ve archivos sueltos');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''99999999-%''') = 1, 'Admin Configuración borra archivos sueltos');
+select pg_temp.ok((select permiso_path is null from registros where id = '10000000-0000-4000-8000-000000000001'), 'el registro vuelve a marcar que falta el permiso');
 
 select pg_temp.sistema();
 select 'TODAS LAS PRUEBAS PASARON' as resultado;

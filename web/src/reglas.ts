@@ -6,10 +6,10 @@ export type Tipo = 'campista' | 'lider' | 'staff';
 export type Genero = 'hombre' | 'mujer';
 
 export interface Perfil { user_id: string; usuario: string; rol: Rol; iglesia_id: number | null; campamento_id: number | null }
-export interface Iglesia { id: number; nombre: string; activa: boolean }
+export interface Iglesia { id: number; nombre: string; activa: boolean; cuenta?: string | null }
 export interface Campamento {
   id: number; nombre: string; edad_min: number | null; edad_max: number | null; es_grupal: boolean;
-  tipos_permitidos: Tipo[]; fecha_inicio: string | null; orden: number; activo: boolean;
+  tipos_permitidos: Tipo[]; fecha_inicio: string | null; fecha_fin?: string | null; orden: number; activo: boolean; cuenta?: string | null;
 }
 export interface Costo { campamento_id: number; tipo: Tipo; monto: number }
 

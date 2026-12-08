@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { cargarCatalogo, cargarPerfil, type Catalogo } from './datos';
@@ -7,26 +7,36 @@ import { Login } from './Login';
 import { Lista } from './Lista';
 import { Formulario } from './Formulario';
 import { Grupal } from './Grupal';
+import { Asistencia } from './Asistencia';
+import { Finanzas } from './Finanzas';
+import { RegistrarPago } from './Pagos';
+import { Configuracion } from './Configuracion';
 
 const ROLES = { iglesia_general: 'Iglesia', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180', admin_config: 'Admin Configuración', enfermeria: 'Enfermería (solo lectura)' };
 
+/** Ruta del hash: «#/finanzas?iglesia=3» → { ruta: '/finanzas', params }. */
 function useRuta() {
-  const [ruta, setRuta] = useState(location.hash.slice(1) || '/');
+  const leer = () => {
+    const [ruta, consulta = ''] = (location.hash.slice(1) || '/').split('?');
+    return { ruta: ruta || '/', params: new URLSearchParams(consulta), completa: location.hash };
+  };
+  const [estado, setEstado] = useState(leer);
   useEffect(() => {
-    const cambio = () => { setRuta(location.hash.slice(1) || '/'); window.scrollTo(0, 0); };
+    const cambio = () => { setEstado(leer()); window.scrollTo(0, 0); };
     addEventListener('hashchange', cambio);
     return () => removeEventListener('hashchange', cambio);
   }, []);
-  return ruta;
+  return estado;
 }
 const ir = (ruta: string) => { location.hash = ruta; };
+const numero = (v: string | null) => (v && /^\d+$/.test(v) ? Number(v) : null);
 
 export function App() {
   const [sesion, setSesion] = useState<Session | null | undefined>(undefined);
   const [perfil, setPerfil] = useState<Perfil | null | undefined>(undefined);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
   const [falla, setFalla] = useState('');
-  const ruta = useRuta();
+  const { ruta, params, completa } = useRuta();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSesion(data.session));
@@ -42,41 +52,58 @@ export function App() {
       .then(([p, c]) => { setPerfil(p); setCatalogo(c); })
       .catch(() => setFalla('No se pudo cargar la información. Revisa tu conexión y recarga la página.'));
   }, [userId]);
+  const recargarCatalogo = useCallback(() => cargarCatalogo().then(setCatalogo), []);
 
   if (sesion === undefined) return null;
   if (!sesion) return <Login />;
   const salir = () => { supabase.auth.signOut(); ir('/'); };
   if (falla) return <Aviso texto={falla} salir={salir} />;
-  if (perfil === null) return <Aviso texto="Tu usuario no tiene un acceso asignado. Contacta a la coordinación." salir={salir} />;
+  if (perfil === null) return <Aviso texto="Tu usuario no tiene un acceso asignado o fue desactivado. Contacta a la coordinación." salir={salir} />;
   if (!perfil || !catalogo) return <p className="cargando">Cargando…</p>;
 
   const iglesia = catalogo.iglesias.find(i => i.id === perfil.iglesia_id)?.nombre;
   const campamento = catalogo.campamentos.find(c => c.id === perfil.campamento_id);
   const soloGrupal = !!campamento?.es_grupal;
   const alcance = [iglesia, campamento?.nombre].filter(Boolean).join(' · ') || 'Todas las iglesias';
+  const admin = esAdmin(perfil.rol);
+  const config = perfil.rol === 'admin_config';
+  const ampliada = admin && params.get('ampliada') === '1';
+  const pIglesia = numero(params.get('iglesia')), pCampamento = numero(params.get('campamento'));
+
+  const menu: [string, string][] = admin ? [
+    ['/asistencia', 'Asistencia'], ['/', 'Campistas'], ['/finanzas', 'Finanzas'], ['/pago', 'Registrar pago'],
+    ['/obreros', 'Obreros y pastores'], ...(config ? [['/configuracion', 'Configuración'] as [string, string]] : []),
+  ] : [];
+  const activo = (r: string) => r === '/' ? ruta === '/' || ruta === '/campistas' || ruta.startsWith('/registro') || ruta === '/nuevo' : ruta === r;
 
   let contenido;
   if (soloGrupal || ruta === '/obreros') contenido = <Grupal perfil={perfil} catalogo={catalogo} />;
   else if (ruta === '/nuevo') contenido = <Formulario key="nuevo" perfil={perfil} catalogo={catalogo} alTerminar={() => ir('/')} />;
-  else if (ruta.startsWith('/registro/')) contenido = <Formulario key={ruta} perfil={perfil} catalogo={catalogo} registroId={ruta.slice(10)} alTerminar={() => ir('/')} />;
-  else contenido = <Lista perfil={perfil} catalogo={catalogo} abrir={id => ir('/registro/' + id)} nuevo={() => ir('/nuevo')} />;
+  else if (ruta.startsWith('/registro/')) contenido = <Formulario key={ruta} perfil={perfil} catalogo={catalogo} registroId={ruta.slice(10)} alTerminar={() => history.length > 1 ? history.back() : ir('/')} />;
+  else if (admin && ruta === '/asistencia') contenido = <Asistencia key={completa} catalogo={catalogo} iglesiaId={pIglesia} ir={ir} />;
+  else if (admin && ruta === '/finanzas') contenido = <Finanzas key={completa} catalogo={catalogo} iglesiaId={pIglesia} ampliada={ampliada} ir={ir} />;
+  else if (admin && ruta === '/pago') contenido = <RegistrarPago catalogo={catalogo} />;
+  else if (config && ruta === '/configuracion') contenido = <Configuracion perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} />;
+  else contenido = <Lista key={completa} perfil={perfil} catalogo={catalogo} abrir={id => ir('/registro/' + id)} nuevo={() => ir('/nuevo')}
+    iglesiaInicial={pIglesia} campamentoInicial={pCampamento} />;
 
   return (
     <>
-      <header className="barra-superior">
-        <a className="marca" href="#/"><img src="/logo.png" alt="180 grados" /><span>Registro de campistas</span></a>
-        {esAdmin(perfil.rol) && (
-          <nav className="menu">
-            <a href="#/" className={ruta !== '/obreros' ? 'activo' : ''}>Registros</a>
-            <a href="#/obreros" className={ruta === '/obreros' ? 'activo' : ''}>Obreros y pastores</a>
-          </nav>
-        )}
-        <div className="usuario">
-          <span><strong>{perfil.usuario}</strong><small>{ROLES[perfil.rol]} · {alcance}</small></span>
-          <button className="secundario" onClick={salir}>Salir</button>
-        </div>
-      </header>
-      <main className="contenido">{contenido}</main>
+      {!ampliada && (
+        <header className="barra-superior">
+          <a className="marca" href="#/"><img src="/logo.png" alt="180 grados" /><span>Registro de campistas</span></a>
+          {menu.length > 0 && (
+            <nav className="menu" aria-label="Panel de administración">
+              {menu.map(([r, t]) => <a key={r} href={'#' + r} className={activo(r) ? 'activo' : ''} aria-current={activo(r) ? 'page' : undefined}>{t}</a>)}
+            </nav>
+          )}
+          <div className="usuario">
+            <span><strong>{perfil.usuario}</strong><small>{ROLES[perfil.rol]} · {alcance}</small></span>
+            <button className="secundario" onClick={salir}>Salir</button>
+          </div>
+        </header>
+      )}
+      <main className={'contenido' + (ampliada ? ' ampliada' : '')}>{contenido}</main>
     </>
   );
 }

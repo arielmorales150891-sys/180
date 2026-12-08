@@ -10,6 +10,7 @@ import type { Catalogo } from './datos';
 import { Documento, docVacio, type EstadoDoc } from './Adjunto';
 import { borrar, CLASES, mensajeSubida, subir, type Clase } from './documentos';
 
+const fechaLarga = (iso: string) => { const [a, m, d] = iso.split('-').map(Number); return `${d} de ${MESES[m - 1]} de ${a}`; };
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const TIPOS: Record<Tipo, string> = { campista: 'Campista', lider: 'Líder', staff: 'Staff' };
 
@@ -244,7 +245,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
             </p>
           </div>
           {e.fecha && <p className="error-campo" role="alert">{e.fecha}</p>}
-          {campamento?.fecha_inicio && <p className="ayuda">Edad calculada al inicio del campamento.</p>}
+          {campamento?.fecha_inicio && <p className="ayuda">Edad calculada al {fechaLarga(campamento.fecha_inicio)}, inicio del campamento.</p>}
           {advertenciaEdad && (
             <p className="aviso-edad">⚠ {edad} años no corresponde a {campamento?.nombre}. Puedes guardar el registro, pero quedará <strong>pendiente de revisión</strong> hasta que la administración lo acepte.</p>
           )}

@@ -5,15 +5,16 @@ import { esAdmin, puedeEscribir, type Perfil } from './reglas';
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const TIPOS = [['campista', 'Campistas'], ['lider', 'Líderes'], ['staff', 'Staff']] as const;
 
-export function Lista({ perfil, catalogo, abrir, nuevo }: {
+export function Lista({ perfil, catalogo, abrir, nuevo, iglesiaInicial, campamentoInicial }: {
   perfil: Perfil; catalogo: Catalogo; abrir: (id: string) => void; nuevo: () => void;
+  iglesiaInicial?: number | null; campamentoInicial?: number | null;
 }) {
   const [filas, setFilas] = useState<FilaLista[] | null>(null);
   const [error, setError] = useState('');
   const [busqueda, setBusqueda] = useState('');
-  const [campamento, setCampamento] = useState<number | 'todos'>(perfil.campamento_id ?? 'todos');
+  const [campamento, setCampamento] = useState<number | 'todos'>(perfil.campamento_id ?? campamentoInicial ?? 'todos');
   const [tipo, setTipo] = useState<string>('campista');
-  const [iglesia, setIglesia] = useState<number | 'todas'>('todas');
+  const [iglesia, setIglesia] = useState<number | 'todas'>(iglesiaInicial ?? 'todas');
 
   useEffect(() => { cargarRegistros().then(setFilas).catch(() => setError('No se pudieron cargar los registros.')); }, []);
 
@@ -29,7 +30,7 @@ export function Lista({ perfil, catalogo, abrir, nuevo }: {
   return (
     <section className="lista">
       <div className="lista-encabezado">
-        <h2>Registros</h2>
+        <h2>{esAdmin(perfil.rol) || perfil.rol === 'enfermeria' ? 'Campistas' : 'Registros'}</h2>
         {puedeEscribir(perfil.rol) && <button className="primario" onClick={nuevo}>+ Nuevo registro</button>}
       </div>
       {campamentos.length > 1 && (

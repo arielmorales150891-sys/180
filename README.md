@@ -59,3 +59,25 @@ Las contraseñas salen del archivo privado de cuentas; nunca se guardan en el re
 - Si faltan en un campista, el registro se guarda igual y queda marcado en la lista.
 - Al reemplazar, quitar o eliminar el registro, se borran los archivos anteriores.
 - Prueba de punta a punta: `node e2e/documentos.mjs <carpeta-con-archivos-de-prueba> [carpeta-capturas]` (ver el encabezado del script).
+
+### Panel de administración
+
+Menú para Admin 180 y Admin Configuración:
+
+- **Asistencia**: tabla por iglesia y campamento (campistas y líderes por género, Staff, Obreros y pastores, totales y costo), con subtotal por iglesia y total general. Un clic en la iglesia abre su detalle; un clic en el campamento abre sus campistas. Se exporta a Excel.
+- **Campistas**: la lista de registros, con filtros por campamento e iglesia.
+- **Finanzas**: por iglesia, costo total, pagado y saldo. En el detalle de una iglesia se agrega un pago a cada línea iglesia/campamento y se ven y anulan sus pagos. Exporta a Excel (resumen, detalle y pagos) y se abre en una pestaña ampliada.
+- **Registrar pago**: iglesia, campamento, monto, fecha (hoy por defecto) y detalle libre.
+- **Configuración** (solo Admin Configuración):
+  - Campamentos: fechas, rango de edad, costos por tipo y activo. Al cambiar la fecha de inicio o el rango, la edad y el estado de los registros se recalculan solos.
+  - Campamentos nuevos: se crean opcionalmente con una cuenta por iglesia.
+  - Iglesias: agregar, opcionalmente con sus cuentas; renombrar; desactivar.
+  - Cuentas: crear, generar contraseña nueva (cierra las sesiones abiertas) y desactivar.
+  - Cierre de temporada: borra todos los documentos.
+  - Las contraseñas se generan en el servidor, se guardan solo como hash y se muestran una única vez, con descarga a Excel.
+
+Enfermería y las cuentas de iglesia no ven el panel. La base de datos también lo impide: los pagos y las funciones de cuentas están restringidos por rol.
+
+Fechas 2027 cargadas (la edad se calcula a la fecha de inicio): 17-19 años 8–10 ene · 13-14 años 11–13 ene · 11-12 años 14–16 ene · 9-10 años 16–17 ene · 6-8 años 18 ene · 15-16 años 19–21 ene · 20-25 años 22–24 ene · Obreros y pastores 25–29 ene.
+
+Prueba de punta a punta: `node e2e/panel.mjs <carpeta-con-archivos-de-prueba> [carpeta-capturas]`. Crea cuentas, un campamento y una iglesia de prueba: al terminar, corre `e2e/limpiar.sql` en el editor SQL de Supabase.
