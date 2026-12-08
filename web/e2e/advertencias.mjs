@@ -40,7 +40,7 @@ async function api(p, metodo, ruta, cuerpo) {
 }
 const idDe = async (p, tabla, nombre) => (await api(p, 'GET', `${tabla}?select=id&nombre=eq.${encodeURIComponent(nombre)}`))[0].id;
 const ficha = (iglesia_id, campamento_id, nombre, fecha_nacimiento) => ({
-  iglesia_id, campamento_id, tipo: 'campista', nombre, apellido: 'Prueba-E2E', segundo_apellido: 'Mora', telefono: '88881234',
+  iglesia_id, campamento_id, tipo: 'campista', nombre, apellido: 'Prueba-E2E', segundo_apellido: 'Mora', telefono: '88881234', telefono_de: 'Madre',
   genero: 'mujer', fecha_nacimiento, encargado_nombre: 'María Mora', cedula: '101110111', limites_actividades: [],
   padecimientos: false, alergias: false, alergias_detalle: [], emergencia1_nombre: 'María Mora', emergencia1_telefono: '88884321',
   autoriza_traslado: true, retiro1_nombre: 'José Mora', retiro1_telefono: '88884322',

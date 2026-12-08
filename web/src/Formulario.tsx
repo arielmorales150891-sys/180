@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
 import { Campo, IconoEnfermeria, ListaEditable, Opciones, SI_NO, Texto } from './controles';
 import {
-  aFila, campamentosElegibles, camposVisibles, colones, costo, desdeFila, edadEn, esAdmin, fechaISO, fechaReferencia,
+  aFila, campamentosElegibles, camposVisibles, colones, costo, desdeFila, DUENOS_TELEFONO, edadEn, esAdmin, fechaISO, fechaReferencia, OTRA_PERSONA,
   fichaVacia, fueraDeRango, mensajeError, puedeEscribir, tiposDisponibles, validar,
   type Ficha, type Fila, type Perfil, type Tipo,
 } from './reglas';
 import type { Catalogo } from './datos';
 import { Documento, docVacio, type EstadoDoc } from './Adjunto';
 import { borrar, CLASES, mensajeSubida, subir, type Clase } from './documentos';
+import { compartirImagen, fichaPng } from './fichaImagen';
 
 const fechaLarga = (iso: string) => { const [a, m, d] = iso.split('-').map(Number); return `${d} de ${MESES[m - 1]} de ${a}`; };
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -181,6 +182,36 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   );
 
   const nombreIglesia = catalogo.iglesias.find(i => i.id === ficha.iglesia_id)?.nombre;
+  const esEnfermeria = perfil.rol === 'enfermeria';
+
+  async function exportarFicha() {
+    const siNo = (v: boolean | null, detalle = '') => v === null ? '' : v ? detalle || 'Sí' : 'No';
+    const contacto = (n: string, t: string) => [n, t].filter(Boolean).join(' · ');
+    const telDe = ficha.telefono_de === OTRA_PERSONA ? ficha.telefono_de_otro
+      : ficha.telefono_de === 'Propio' ? (ficha.tipo === 'campista' ? 'Del campista' : 'Propio') : ficha.telefono_de;
+    const nombre = [ficha.nombre, ficha.apellido, ficha.segundo_apellido].filter(Boolean).join(' ');
+    const genero = ficha.genero === 'hombre' ? 'Hombre' : ficha.genero === 'mujer' ? 'Mujer' : '';
+    const filasEncargado: [string, string][] = ver.encargado ? [['Encargado legal', ficha.encargado_nombre], ['Cédula', ficha.cedula]] : [];
+    try {
+      const blob = await fichaPng({
+        nombre, codigo: original?.codigo ?? '', tipo: ficha.tipo ? TIPOS[ficha.tipo] : '', campamento: campamento?.nombre ?? '', iglesia: nombreIglesia ?? '',
+        secciones: [
+          { titulo: 'Datos personales', filas: [
+            ['Edad', edad !== null ? `${edad} años` : ''], ['Nacimiento', nacimiento ? fechaLarga(nacimiento) : ''], ['Género', genero],
+            ['Teléfono', [ficha.telefono, telDe && `(${telDe})`].filter(Boolean).join(' ')], ...filasEncargado] },
+          { titulo: 'Salud', filas: [
+            ['Padecimientos', siNo(ficha.padecimientos, ficha.padecimientos_detalle)],
+            ['Alergias', siNo(ficha.alergias, ficha.alergias_detalle.join(', '))],
+            ['Límites', ficha.limites_actividades.join(', ') || 'Ninguno']] },
+          { titulo: 'Emergencias', filas: [
+            ['Contacto 1', contacto(ficha.emergencia1_nombre, ficha.emergencia1_telefono)],
+            ...(ficha.emergencia2_nombre ? [['Contacto 2', contacto(ficha.emergencia2_nombre, ficha.emergencia2_telefono)] as [string, string]] : []),
+            ['Autoriza traslado', siNo(ficha.autoriza_traslado)]] },
+        ],
+      });
+      await compartirImagen(blob, `Ficha ${original?.codigo ?? nombre}.png`, `Ficha de ${nombre}`);
+    } catch { setFalla('No se pudo crear la imagen de la ficha.'); }
+  }
   const cantidadErrores = Object.keys(errores).length;
 
   return (
@@ -188,9 +219,12 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       <header className="encabezado-form">
         <div>
           <p className="sello">{registroId ? `Registro ${original?.codigo ?? ''}` : 'Nuevo registro'}</p>
-          <h2>{registroId ? `${ficha.nombre} ${ficha.apellido}` : 'Inscribir a una persona'}</h2>
+          <div className="titulo-con-accion">
+            <h2>{registroId ? `${ficha.nombre} ${ficha.apellido}` : 'Inscribir a una persona'}</h2>
+            {esEnfermeria && registroId && <button type="button" className="primario naranja chico" onClick={exportarFicha}>Exportar imagen</button>}
+          </div>
         </div>
-        {precio !== null && <p className="costo">Costo <strong>{colones(precio)}</strong></p>}
+        {precio !== null && !esEnfermeria && <p className="costo">Costo <strong>{colones(precio)}</strong></p>}
       </header>
       {original?.estado === 'pendiente_revision' && (
         <div className="aviso-edad con-accion">
@@ -268,6 +302,18 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
             <p className="aviso-edad">⚠ {edad} años no corresponde a {campamento?.nombre}. Puedes guardar el registro, pero quedará <strong>pendiente de revisión</strong> hasta que la administración lo acepte.</p>
           )}
         </fieldset>
+        {ver.telefonoDe && (
+          <div className="telefono-de">
+            <Opciones id="telefono_de" etiqueta="¿De quién es el teléfono que anotaste arriba?" valor={ficha.telefono_de || null} cambiar={cambiar('telefono_de')}
+              error={e.telefono_de} opciones={DUENOS_TELEFONO.map(d => ({ valor: d as string, texto: d === 'Propio' ? `Del ${ficha.tipo === 'lider' ? 'líder' : 'campista'}` : d }))} />
+            {ficha.telefono_de === OTRA_PERSONA && (
+              <Campo id="telefono_de_otro" etiqueta="¿De quién es?" error={e.telefono_de_otro}>
+                <Texto id="telefono_de_otro" valor={ficha.telefono_de_otro} cambiar={cambiar('telefono_de_otro')} error={e.telefono_de_otro} maxLength={60}
+                  autoComplete="off" placeholder="Abuela, tía, hermano…" />
+              </Campo>
+            )}
+          </div>
+        )}
       </fieldset>
 
       {ver.encargado && (

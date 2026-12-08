@@ -15,7 +15,7 @@ const perfil = (rol: Perfil['rol'], iglesia: number | null = 2, campamento: numb
 function fichaValida(extra: Partial<Ficha> = {}): Ficha {
   return {
     ...fichaVacia(perfil('iglesia_general')), campamento_id: 1, tipo: 'campista',
-    nombre: 'Ana', apellido: 'Pérez', segundo_apellido: 'Mora', telefono: '8888-1234', genero: 'mujer',
+    nombre: 'Ana', apellido: 'Pérez', segundo_apellido: 'Mora', telefono: '8888-1234', telefono_de: 'Madre', genero: 'mujer',
     dia: '15', mes: '3', anio: '2019', encargado_nombre: 'María Mora', cedula: '1-0234-0567',
     padecimientos: false, alergias: false, emergencia1_nombre: 'María Mora', emergencia1_telefono: '8888 1234',
     autoriza_traslado: true, retiro1_nombre: 'José Pérez', retiro1_telefono: '87654321', ...extra,
@@ -46,10 +46,20 @@ describe('fecha y edad', () => {
 
 describe('campos condicionales', () => {
   it('encargado y cédula solo para campistas; retiro solo para campistas menores', () => {
-    expect(camposVisibles('campista', 7)).toEqual({ encargado: true, retiro: true, cedulaDelEncargado: true });
-    expect(camposVisibles('campista', 22)).toEqual({ encargado: true, retiro: false, cedulaDelEncargado: false });
-    expect(camposVisibles('lider', 30)).toEqual({ encargado: false, retiro: false, cedulaDelEncargado: false });
-    expect(camposVisibles('staff', 16)).toEqual({ encargado: false, retiro: false, cedulaDelEncargado: false });
+    expect(camposVisibles('campista', 7)).toEqual({ encargado: true, retiro: true, cedulaDelEncargado: true, telefonoDe: true });
+    expect(camposVisibles('campista', 22)).toEqual({ encargado: true, retiro: false, cedulaDelEncargado: false, telefonoDe: false });
+    expect(camposVisibles('lider', 30)).toEqual({ encargado: false, retiro: false, cedulaDelEncargado: false, telefonoDe: false });
+    expect(camposVisibles('staff', 16)).toEqual({ encargado: false, retiro: false, cedulaDelEncargado: false, telefonoDe: true });
+    expect(camposVisibles('campista', null).telefonoDe).toBe(true);
+    expect(camposVisibles('lider', null).telefonoDe).toBe(false);
+  });
+  it('menores: hay que indicar de quién es el teléfono', () => {
+    expect(validar(fichaValida({ telefono_de: '' }), C68, '2027-01-10').telefono_de).toMatch(/de quién/);
+    expect(validar(fichaValida({ telefono_de: 'Otra persona' }), C68, '2027-01-10').telefono_de_otro).toMatch(/de quién/);
+    expect(validar(fichaValida({ telefono_de: 'Otra persona', telefono_de_otro: 'Abuela' }), C68, '2027-01-10')).toEqual({});
+    expect(aFila(fichaValida({ telefono_de: 'Otra persona', telefono_de_otro: ' Abuela  materna ' }), 7).telefono_de).toBe('Abuela materna');
+    expect(aFila(fichaValida({ tipo: 'lider', anio: '1990' }), 36).telefono_de).toBeNull();
+    expect(validar(fichaValida({ tipo: 'lider', anio: '1990', telefono_de: '' }), C68, '2027-01-10')).toEqual({});
   });
   it('Staff solo aparece para la administración', () => {
     expect(tiposDisponibles('iglesia_general', C68)).toEqual(['campista', 'lider']);
@@ -120,6 +130,9 @@ describe('fila para guardar', () => {
     const f = fichaValida({ limites_actividades: ['Correr'], alergias: true, alergias_detalle: ['Sulfas'] });
     const fila = aFila(f, 7);
     expect(aFila(desdeFila(fila), 7)).toEqual(fila);
+    const otra = aFila(fichaValida({ telefono_de: 'Otra persona', telefono_de_otro: 'Abuela' }), 7);
+    expect(desdeFila(otra)).toMatchObject({ telefono_de: 'Otra persona', telefono_de_otro: 'Abuela' });
+    expect(aFila(desdeFila(otra), 7)).toEqual(otra);
   });
 });
 

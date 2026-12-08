@@ -291,12 +291,6 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 }
 .heroe-logo { width: clamp(220px, 32vw, 430px); color: var(--rojo); filter: drop-shadow(0 6px 22px rgba(0, 0, 0, .3)); }
 .heroe-lema { font-size: clamp(1.05rem, 1.6vw, 1.3rem); font-weight: 500; line-height: 1.55; max-width: 30ch; color: #f3f1ee; }
-.boton-claro {
-  display: inline-flex; align-items: center; gap: .7rem; margin-top: 1.8rem; min-height: 54px; padding: .8rem 1.6rem; border: 0; border-radius: 999px;
-  background: #fff; color: #141414; font-weight: 700; font-size: 1.05rem; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); transition: transform .15s;
-}
-.boton-claro .icono { color: var(--rojo); }
-.boton-claro:hover { transform: translateY(-2px); }
 
 .acceso {
   display: grid; grid-template-columns: 1.1fr minmax(320px, 520px); gap: 4rem; align-items: center; padding: 6rem 7vw;
@@ -321,7 +315,13 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 .con-boton input { padding-right: 3.2rem; width: 100%; }
 .ver-clave { position: absolute; right: .4rem; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--tenue); cursor: pointer; display: grid; place-items: center; }
 .ver-clave:hover { background: #f3efec; color: var(--tinta); }
-.pie { text-align: center; padding: 1.6rem 5vw; color: var(--tenue); font-size: .85rem; border-top: 1px solid var(--borde); background: #fff; }
+.pie { display: flex; align-items: center; justify-content: center; gap: 1.6rem; padding: 1.8rem 5vw; border-top: 1px solid var(--borde); background: #fff; }
+.pie-180 { width: 92px; color: var(--rojo); }
+.pie-separador { width: 1px; height: 46px; background: var(--borde); }
+.logo-avance {
+  display: inline-block; aspect-ratio: 1035 / 869; width: 64px; background: var(--tinta);
+  -webkit-mask: url('/avance.png') center / contain no-repeat; mask: url('/avance.png') center / contain no-repeat;
+}
 
 /* ── Barra del panel como isla ── */
 .barra-superior.isla {
@@ -385,3 +385,5 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
   box-shadow: 0 8px 20px rgba(255, 122, 47, .35); transition: transform .15s, box-shadow .15s, filter .15s;
 }
 .primario.naranja:hover { background: linear-gradient(135deg, #ff7a2f, var(--rojo)); filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 10px 24px rgba(255, 122, 47, .45); }
+.acciones-lista { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.titulo-con-accion { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }

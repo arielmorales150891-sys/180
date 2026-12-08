@@ -45,7 +45,7 @@ async function api(p, metodo, ruta, cuerpo, extra = {}) {
 }
 async function id(p, tabla, nombre) { return (await api(p, 'GET', `${tabla}?select=id&nombre=eq.${encodeURIComponent(nombre)}`))[0].id; }
 const ficha = (iglesia_id, campamento_id, nombre, extra = {}) => ({
-  iglesia_id, campamento_id, tipo: 'campista', nombre, apellido: 'Prueba-E2E', segundo_apellido: 'Mora', telefono: '88881234',
+  iglesia_id, campamento_id, tipo: 'campista', nombre, apellido: 'Prueba-E2E', segundo_apellido: 'Mora', telefono: '88881234', telefono_de: 'Madre',
   genero: 'mujer', fecha_nacimiento: '2019-06-01', encargado_nombre: 'María Mora', cedula: '101110111', limites_actividades: [],
   padecimientos: false, alergias: false, alergias_detalle: [], emergencia1_nombre: 'María Mora', emergencia1_telefono: '88884321',
   autoriza_traslado: true, retiro1_nombre: 'José Mora', retiro1_telefono: '88884322', ...extra,
@@ -67,6 +67,10 @@ try {
   log('limpieza previa (con Admin Configuración)');
   const cfg = await pagina();
   await entrar(cfg, 'admin180.config');
+  // Esta prueba cambia costos y rangos y hace el «Cierre de temporada» (borra TODOS los documentos):
+  // solo se corre contra una base sin inscripciones reales.
+  if ((await api(cfg, 'GET', 'registros?select=id&apellido=neq.Prueba-E2E&limit=1')).length)
+    throw new Error('Hay inscripciones reales en la base: esta prueba no se corre en producción.');
   const restos = await api(cfg, 'GET', 'perfiles?select=usuario&or=(usuario.like.*.c3040,usuario.like.pruebae2e.*,usuario.like.prueba.e2e.*)');
   if (restos.length) throw new Error('Quedaron cuentas de una corrida anterior: corre e2e/limpiar.sql en Supabase.');
   await api(cfg, 'DELETE', 'pagos?detalle=like.*E2E*');

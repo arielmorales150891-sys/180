@@ -72,6 +72,7 @@ try {
   await pagina.locator('#dia').selectOption('2');
   await pagina.locator('#mes').selectOption('5');
   await pagina.locator('#anio').selectOption(String(anio - 8));
+  await elegir(pagina, 'telefono_de', 'Madre');
   await pagina.locator('#encargado_nombre').fill('Laura Solís');
   await pagina.locator('#cedula').fill('1-1111-1111');
   await elegir(pagina, 'padecimientos', 'No');

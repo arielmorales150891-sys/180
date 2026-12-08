@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { cargarRegistros, type Catalogo, type FilaLista } from './datos';
+import { cargarInscritos, cargarRegistros, type Catalogo, type FilaLista } from './datos';
+import { descargarXlsx } from './excel';
+import { hojaInscritos } from './exportarLista';
 import { esAdmin, puedeEscribir, type Perfil } from './reglas';
 
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -25,13 +27,30 @@ export function Lista({ perfil, catalogo, abrir, nuevo, iglesiaInicial, campamen
       (campamento === 'todos' || f.campamento_id === campamento) && f.tipo === tipo && (iglesia === 'todas' || f.iglesia_id === iglesia) &&
       (!q || normal(`${f.nombre} ${f.apellido} ${f.segundo_apellido} ${f.codigo}`).includes(q)));
   }, [filas, busqueda, campamento, tipo, iglesia]);
+  const [exportando, setExportando] = useState(false);
+  const puedeExportar = perfil.rol !== 'enfermeria';
+  async function exportar() {
+    setExportando(true); setError('');
+    try {
+      const inscritos = await cargarInscritos();
+      const iglesiaNombre = perfil.iglesia_id ? catalogo.iglesias.find(i => i.id === perfil.iglesia_id)?.nombre : null;
+      const campNombre = perfil.campamento_id ? catalogo.campamentos.find(c => c.id === perfil.campamento_id)?.nombre : null;
+      const nombre = ['Inscritos 180', iglesiaNombre, campNombre, new Date().toISOString().slice(0, 10)].filter(Boolean).join(' - ');
+      descargarXlsx(`${nombre}.xlsx`, [hojaInscritos(inscritos, catalogo, filas ?? [], esAdmin(perfil.rol))]);
+    } catch { setError('No se pudo exportar la lista. Revisa tu conexión.'); }
+    setExportando(false);
+  }
   const cuenta = (t: string) => (filas ?? []).filter(f => f.tipo === t && (campamento === 'todos' || f.campamento_id === campamento) && (iglesia === 'todas' || f.iglesia_id === iglesia)).length;
 
   return (
     <section className="lista">
       <div className="lista-encabezado">
         <h2>{esAdmin(perfil.rol) || perfil.rol === 'enfermeria' ? 'Campistas' : 'Registros'}</h2>
-        {puedeEscribir(perfil.rol) && <button className="primario naranja" onClick={nuevo}>+ Nuevo registro</button>}
+        <div className="acciones-lista">
+          {puedeExportar && <button className="secundario" onClick={exportar} disabled={exportando || !filas?.length}>
+            {exportando ? 'Exportando…' : 'Exportar a Excel'}</button>}
+          {puedeEscribir(perfil.rol) && <button className="primario naranja" onClick={nuevo}>+ Nuevo registro</button>}
+        </div>
       </div>
       {campamentos.length > 1 && (
         <nav className="pestanas" aria-label="Campamentos">

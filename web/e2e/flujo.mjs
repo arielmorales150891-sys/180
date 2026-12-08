@@ -5,6 +5,8 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 
 const BASE = process.env.E2E_URL ?? 'http://localhost:5180';
 const claves = JSON.parse(process.env.E2E_CLAVES ?? '{}');
@@ -12,6 +14,13 @@ const capturas = process.argv[2];
 const navegador = await chromium.launch();
 let paso = '';
 const log = t => { paso = t; console.log('·', t); };
+
+async function descargar(p, accion) {
+  const [d] = await Promise.all([p.waitForEvent('download'), accion()]);
+  const datos = readFileSync(await d.path());
+  return { nombre: d.suggestedFilename(), datos };
+}
+const textoXlsx = datos => Object.values(unzipSync(new Uint8Array(datos))).map(x => strFromU8(x)).join('\n');
 
 async function entrar(pagina, usuario) {
   await pagina.goto(BASE + '/#/');
@@ -35,6 +44,7 @@ async function llenarBase(pagina, { nombre, anio, mes = '3', dia = '15', tipo = 
   await pagina.locator('#dia').selectOption(dia);
   await pagina.locator('#mes').selectOption(mes);
   await pagina.locator('#anio').selectOption(anio);
+  if (await pagina.locator('[data-campo="telefono_de"]').count()) await elegir(pagina, 'telefono_de', 'Madre');
   await elegir(pagina, 'padecimientos', 'No');
   await elegir(pagina, 'alergias', 'No');
   await pagina.locator('#emergencia1_nombre').fill('María Mora');
@@ -126,6 +136,8 @@ try {
   log('lista: campistas, líderes y resaltado de pendiente');
   await pagina.getByRole('button', { name: 'Volver a la lista' }).click();
   await pagina.locator('.registros li').first().waitFor();
+  // Solo los registros de esta prueba (la base puede tener inscripciones reales).
+  await pagina.getByLabel('Buscar').fill('Prueba-E2E');
   assert.equal(await pagina.locator('.registros li').count(), 2);
   assert.equal(await pagina.locator('.registros li.pendiente').count(), 1);
   await pagina.getByRole('tab', { name: /Líderes/ }).click();
@@ -163,7 +175,14 @@ try {
   const general = await navegador.newPage();
   await entrar(general, 'alajuela.general');
   await general.locator('.registros li').first().waitFor();
+  await general.getByLabel('Buscar').fill('Prueba-E2E');
   assert.equal(await general.locator('.registros li').count(), 2);
+  log('Alajuela general: exportar la lista a Excel, por campamento');
+  const xg = await descargar(general, () => general.getByRole('button', { name: 'Exportar a Excel' }).click());
+  assert.match(xg.nombre, /^Inscritos 180 - Alajuela - \d{4}-\d{2}-\d{2}\.xlsx$/);
+  const tg = textoXlsx(xg.datos);
+  assert.ok(tg.includes('Campamento 6-8 años') && tg.includes('Prueba-E2E') && tg.includes('Madre') && tg.includes('Penicilina'));
+  assert.ok(!/ALAJUELA \(/.test(tg), 'las iglesias no llevan título por iglesia');
   await general.getByRole('button', { name: '+ Nuevo registro' }).click();
   const opciones = await general.locator('#campamento_id option').allTextContents();
   assert.ok(opciones.includes('20-25 años') && !opciones.includes('Obreros y pastores'));
@@ -173,10 +192,19 @@ try {
   await entrar(enf, 'enfermeria180');
   await enf.locator('.registros li').first().waitFor();
   assert.equal(await enf.getByRole('button', { name: '+ Nuevo registro' }).count(), 0);
+  assert.equal(await enf.getByRole('button', { name: 'Exportar a Excel' }).count(), 0);
+  await enf.getByLabel('Buscar').fill('Ana Lucía');
   await enf.locator('.registros li button').first().click();
   await enf.locator('#nombre').waitFor();
   assert.ok(await enf.locator('#nombre').isDisabled());
   assert.equal(await enf.getByRole('button', { name: 'Guardar cambios' }).count(), 0);
+  log('Enfermería: exportar la ficha como imagen, sin costo');
+  assert.equal(await enf.locator('.costo').count(), 0, 'Enfermería no ve el costo');
+  const img = await descargar(enf, () => enf.getByRole('button', { name: 'Exportar imagen' }).click());
+  assert.match(img.nombre, /^Ficha [A-Z]{3}\d{6}\.png$/);
+  assert.equal(img.datos.subarray(1, 4).toString(), 'PNG');
+  if (capturas) await enf.screenshot({ path: `${capturas}/enfermeria-ficha.png` });
+  if (capturas) (await import('node:fs')).writeFileSync(`${capturas}/ficha-enfermeria.png`, img.datos);
 
   log('Obreros y pastores: solo cantidad');
   const obreros = await navegador.newPage();
@@ -188,6 +216,11 @@ try {
   log('admin ve Staff y elige iglesia');
   const admin = await navegador.newPage();
   await entrar(admin, 'admin180');
+  log('admin: exportar la lista por iglesia y campamento');
+  await admin.locator('.registros li').first().waitFor();
+  const xa = await descargar(admin, () => admin.getByRole('button', { name: 'Exportar a Excel' }).click());
+  const ta = textoXlsx(xa.datos);
+  assert.ok(ta.includes('ALAJUELA (') && ta.includes('   Campamento 6-8 años (') && ta.includes('Prueba-E2E'));
   await admin.getByRole('button', { name: '+ Nuevo registro' }).click();
   await admin.locator('#iglesia_id').waitFor();
   await admin.locator('#campamento_id').selectOption({ label: '6-8 años' });
