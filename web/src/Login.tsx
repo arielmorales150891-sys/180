@@ -1,11 +1,32 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { correoDe, supabase } from './supabase';
+import { Logo180, Marca } from './Marca';
 
+const Llave = () => (
+  <svg className="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="8.5" r="4.5" /><path d="m10.8 11.7 8.7 8.8M15.5 16.5l2-2M17.7 18.7l2-2" /></svg>
+);
+const Ojo = ({ abierto }: { abierto: boolean }) => (
+  <svg className="icono" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" />
+    {!abierto && <path d="M4 20 20 4" />}
+  </svg>
+);
+
+/** Portada: presentación de los campamentos y acceso para iglesias y administración. */
 export function Login() {
   const [usuario, setUsuario] = useState('');
   const [clave, setClave] = useState('');
+  const [verClave, setVerClave] = useState(false);
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const acceso = useRef<HTMLElement>(null);
+  const campoUsuario = useRef<HTMLInputElement>(null);
+
+  // El enrutador usa el hash, así que se baja al formulario con desplazamiento, no con un enlace #ancla.
+  function irAlAcceso() {
+    acceso.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    campoUsuario.current?.focus({ preventScroll: true });
+  }
 
   async function entrar(e: FormEvent) {
     e.preventDefault();
@@ -19,21 +40,48 @@ export function Login() {
   }
 
   return (
-    <main className="portada">
-      <div className="portada-texto">
-        <p className="ceja"><span className="linea" /> MINISTERIO 180 GRADOS</p>
-        <h1>Registro de<br /><em>campistas<span>.</span></em></h1>
-        <p>Compañerismo AVANCE</p>
-      </div>
-      <form className="tarjeta login" onSubmit={entrar}>
-        <h2>Iniciar sesión</h2>
-        <div className="campo"><label htmlFor="usuario">Usuario</label>
-          <input id="usuario" value={usuario} onChange={e => setUsuario(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="iglesia.general" /></div>
-        <div className="campo"><label htmlFor="clave">Contraseña</label>
-          <input id="clave" type="password" value={clave} onChange={e => setClave(e.target.value)} autoComplete="current-password" /></div>
-        {error && <p className="resumen-errores" role="alert">{error}</p>}
-        <button className="primario" disabled={ocupado}>{ocupado ? 'Entrando…' : 'Entrar'}</button>
-      </form>
-    </main>
+    <div className="inicio">
+      <header className="isla isla-portada">
+        <Marca />
+        <button className="isla-boton" onClick={irAlAcceso}>Ingresar</button>
+      </header>
+
+      <section className="heroe">
+        <div className="heroe-texto">
+          <p className="ceja clara"><span className="linea" />Compañerismo AVANCE</p>
+          <h1><span className="titulo-campamentos">Campamentos</span><Logo180 className="heroe-logo" titulo="180" /></h1>
+          <p className="heroe-lema">El punto de encuentro de nuestras iglesias para inscribir a sus campistas.</p>
+          <button className="boton-claro" onClick={irAlAcceso}><Llave />Ingresar al registro</button>
+        </div>
+      </section>
+
+      <section className="acceso" ref={acceso}>
+        <div className="acceso-texto">
+          <p className="ceja"><span className="linea" />Portal de iglesias</p>
+          <h2>Registro de <em>campistas.</em></h2>
+          <p>Cada iglesia inscribe aquí a sus campistas, líderes y staff, y sube sus documentos. La administración revisa la asistencia, las finanzas y las advertencias de edad.</p>
+        </div>
+        <form className="tarjeta-acceso" onSubmit={entrar} noValidate>
+          <div className="tarjeta-acceso-titulo">
+            <span className="mosaico"><Llave /></span>
+            <div><h3>Iniciar sesión</h3><p>Ingresa con el usuario y la contraseña de tu iglesia o grupo.</p></div>
+          </div>
+          <div className="campo"><label htmlFor="usuario">Usuario</label>
+            <input id="usuario" ref={campoUsuario} value={usuario} onChange={e => setUsuario(e.target.value)} autoComplete="username"
+              autoCapitalize="none" spellCheck={false} placeholder="iglesia.general" /></div>
+          <div className="campo"><label htmlFor="clave">Contraseña</label>
+            <div className="con-boton">
+              <input id="clave" type={verClave ? 'text' : 'password'} value={clave} onChange={e => setClave(e.target.value)}
+                autoComplete="current-password" placeholder="Escribe tu clave" />
+              <button type="button" className="ver-clave" onClick={() => setVerClave(v => !v)} aria-pressed={verClave}
+                title={verClave ? 'Ocultar' : 'Mostrar'} aria-label={verClave ? 'Ocultar la clave' : 'Mostrar la clave'}><Ojo abierto={!verClave} /></button>
+            </div></div>
+          {error && <p className="resumen-errores" role="alert">{error}</p>}
+          <button className="primario acento" disabled={ocupado}>{ocupado ? 'Entrando…' : 'Entrar'}</button>
+        </form>
+      </section>
+
+      <footer className="pie">Campamentos 180 · Compañerismo AVANCE</footer>
+    </div>
   );
 }
