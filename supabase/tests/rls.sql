@@ -176,6 +176,19 @@ select pg_temp.ok(pg_temp.filas('update registros set nombre = ''X''') = 0, 'enf
 select pg_temp.ok(pg_temp.filas('delete from registros') = 0, 'enfermería no borra');
 select pg_temp.ok(pg_temp.cuenta('select * from pagos') = 0, 'enfermería no ve pagos');
 select pg_temp.ok(pg_temp.filas('update pagos set monto = 1') = 0 and pg_temp.filas('delete from pagos') = 0, 'enfermería no edita ni borra pagos');
+-- Notas de Enfermería: solo Enfermería las escribe y las lee.
+select pg_temp.ok(pg_temp.filas('insert into notas_enfermeria (registro_id, nota) values (''10000000-0000-4000-8000-000000000001'', ''  Usó inhalador el sábado.  '')') = 1, 'enfermería agrega una nota');
+select pg_temp.ok((select nota = 'Usó inhalador el sábado.' and actualizado_por = '00000000-0000-4000-8000-000000000006' from notas_enfermeria), 'la nota guarda quién la escribió');
+select pg_temp.ok(pg_temp.filas('update notas_enfermeria set nota = ''Usó inhalador sábado y domingo.''') = 1, 'enfermería edita la nota');
+select pg_temp.falla('insert into notas_enfermeria (registro_id, nota) values (''10000000-0000-4000-8000-000000000002'', '''')', 'no se guarda una nota vacía');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.cuenta('select * from notas_enfermeria') = 0, 'una iglesia no ve notas de enfermería');
+select pg_temp.falla('insert into notas_enfermeria (registro_id, nota) values (''10000000-0000-4000-8000-000000000001'', ''x'')', 'una iglesia no escribe notas');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.cuenta('select * from notas_enfermeria') = 0, 'administración no ve notas de enfermería');
+select pg_temp.ok(pg_temp.filas('update notas_enfermeria set nota = ''x''') = 0 and pg_temp.filas('delete from notas_enfermeria') = 0, 'administración no edita ni borra notas');
+select pg_temp.como('00000000-0000-4000-8000-000000000006');
+select pg_temp.ok(pg_temp.cuenta('select * from notas_enfermeria') = 1, 'la nota sigue ahí');
 
 -- ── Obreros y pastores: solo cantidad ──
 select pg_temp.como('00000000-0000-4000-8000-000000000008');

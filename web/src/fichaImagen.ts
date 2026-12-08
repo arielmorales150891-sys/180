@@ -68,10 +68,12 @@ function dibujar(ctx: CanvasRenderingContext2D, d: DatosFicha, pintar: boolean, 
     y += 10;
     for (const [etiqueta, valor] of s.filas) {
       y += 34;
-      texto(etiqueta, MARGEN, y, `600 24px ${FUENTE}`, GRIS);
+      // Sin etiqueta: el texto ocupa todo el ancho (p. ej. las notas de Enfermería).
+      const x = etiqueta ? colValor : MARGEN;
+      if (etiqueta) texto(etiqueta, MARGEN, y, `600 24px ${FUENTE}`, GRIS);
       ctx.font = `500 26px ${FUENTE}`;
-      const lineas = partir(ctx, valor || '—', ANCHO - MARGEN - colValor);
-      lineas.forEach((l, i) => texto(l, colValor, y + i * 34, `500 26px ${FUENTE}`, TINTA));
+      const lineas = partir(ctx, valor || '—', ANCHO - MARGEN - x);
+      lineas.forEach((l, i) => texto(l, x, y + i * 34, `500 26px ${FUENTE}`, TINTA));
       y += (lineas.length - 1) * 34 + 8;
     }
   }
