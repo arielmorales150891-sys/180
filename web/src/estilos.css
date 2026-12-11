@@ -405,3 +405,9 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 .notas-enfermeria textarea { width: 100%; margin-top: .6rem; }
 .notas-pie { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .6rem; }
 .notas-pie .contador-nota { margin-left: auto; font-variant-numeric: tabular-nums; }
+.registros-guardados h3 { font-size: 1.05rem; margin: 0 0 .6rem; }
+.guardados { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.guardados li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem .8rem; border: 1px solid var(--borde); border-radius: 12px; background: #fff; }
+.guardados li.actual { border-color: var(--rojo); }
+.guardado-datos { display: grid; }
+.guardado-acciones { display: flex; gap: .4rem; }

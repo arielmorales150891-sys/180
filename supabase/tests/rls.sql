@@ -194,6 +194,19 @@ select pg_temp.ok(pg_temp.cuenta('select * from notas_enfermeria') = 1, 'la nota
 select pg_temp.como('00000000-0000-4000-8000-000000000008');
 select pg_temp.ok(pg_temp.filas('insert into registros_grupales (iglesia_id, campamento_id, cantidad) values ((select id from iglesias where nombre = ''Alajuela''), (select id from campamentos where nombre = ''Obreros y pastores''), 4)') = 1, 'cuenta de obreros registra cantidad');
 select pg_temp.falla('insert into registros_grupales (iglesia_id, campamento_id, cantidad) values ((select id from iglesias where nombre = ''Aserrí''), (select id from campamentos where nombre = ''Obreros y pastores''), 4)', 'cuenta de obreros no registra en otra iglesia');
+-- Editar y eliminar cantidades: la cuenta de obreros solo toca las de su iglesia; Enfermería y otras iglesias, ninguna.
+select pg_temp.ok(pg_temp.filas('update registros_grupales set cantidad = 6') = 1, 'cuenta de obreros edita su cantidad');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('insert into registros_grupales (iglesia_id, campamento_id, cantidad) values ((select id from iglesias where nombre = ''Aserrí''), (select id from campamentos where nombre = ''Obreros y pastores''), 3)') = 1, 'admin registra cantidad de otra iglesia');
+select pg_temp.como('00000000-0000-4000-8000-000000000008');
+select pg_temp.ok(pg_temp.cuenta('select * from registros_grupales') = 1, 'cuenta de obreros solo ve la cantidad de su iglesia');
+select pg_temp.ok(pg_temp.filas('delete from registros_grupales') = 1, 'cuenta de obreros elimina solo la de su iglesia');
+select pg_temp.como('00000000-0000-4000-8000-000000000006');
+select pg_temp.ok(pg_temp.filas('update registros_grupales set cantidad = 1') = 0 and pg_temp.filas('delete from registros_grupales') = 0, 'enfermería no edita ni elimina cantidades');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('delete from registros_grupales') = 1, 'admin elimina una cantidad');
+select pg_temp.como('00000000-0000-4000-8000-000000000008');
+select pg_temp.ok(pg_temp.filas('insert into registros_grupales (iglesia_id, campamento_id, cantidad) values ((select id from iglesias where nombre = ''Alajuela''), (select id from campamentos where nombre = ''Obreros y pastores''), 4)') = 1, 'se puede volver a registrar');
 
 -- ── Admin 180 ──
 select pg_temp.como('00000000-0000-4000-8000-000000000004');
