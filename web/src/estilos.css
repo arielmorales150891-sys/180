@@ -291,16 +291,15 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
   position: absolute; right: 21%; top: 71%; margin: 0; font-size: 1.7cqw; font-weight: 700; letter-spacing: -.01em; color: #fff;
   text-shadow: 0 2px 14px rgba(0, 0, 0, .45);
 }
-.heroe-registro { position: absolute; left: 46%; right: 4%; top: 78.5%; display: grid; gap: .5cqw; }
-.heroe-registro::before { /* velo oscuro para que el texto se lea sobre el pavimento y las franjas */
-  content: ''; position: absolute; z-index: -1; inset: -2cqw -7cqw -9cqw -8cqw; pointer-events: none;
-  background: radial-gradient(closest-side at 50% 50%, rgba(8, 10, 12, .72), rgba(8, 10, 12, .5) 55%, transparent);
+.heroe-lienzo::before { /* velo suave a la izquierda para que el texto se lea sobre el pavimento */
+  content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(8, 10, 12, .5), rgba(8, 10, 12, .2) 40%, transparent 55%);
 }
-.heroe-ceja { display: flex; align-items: center; gap: 1cqw; margin: 0; font-size: 1.05cqw; letter-spacing: .24em; font-weight: 800; text-transform: uppercase; color: #fff; }
-.heroe-ceja .linea { width: 2.6cqw; height: 2px; background: var(--rojo); }
-.heroe-registro h2 { margin: 0; font-size: 4.3cqw; font-weight: 800; letter-spacing: -.05em; line-height: 1; color: #fff; text-shadow: 0 3px 18px rgba(0, 0, 0, .5); }
-.heroe-registro h2 em { color: #ff4a36; font-style: italic; font-weight: 900; }
-.heroe-detalle { margin: 0; font-size: 1.4cqw; font-weight: 500; color: #f1eeeb; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); }
+.heroe-registro { position: absolute; left: 5.5%; width: 38%; top: 50%; transform: translateY(-50%); display: grid; gap: 1.2cqw; }
+.heroe-ceja { display: flex; align-items: center; gap: 1cqw; margin: 0; font-size: 1.15cqw; letter-spacing: .24em; font-weight: 800; text-transform: uppercase; color: #fff; }
+.heroe-ceja .linea { width: 3cqw; height: 3px; background: var(--rojo); }
+.heroe-registro h2 { margin: 0; font-size: 6.6cqw; font-weight: 800; letter-spacing: -.055em; line-height: .96; color: #fff; text-shadow: 0 4px 24px rgba(0, 0, 0, .55); }
+.heroe-registro h2 em { display: block; color: #ff4a36; font-style: italic; font-weight: 900; }
+.heroe-detalle { margin: 0; max-width: 24ch; font-size: 1.65cqw; line-height: 1.4; font-weight: 500; color: #f1eeeb; text-shadow: 0 2px 12px rgba(0, 0, 0, .65); }
 .redes { position: absolute; inset: 0; pointer-events: none; }
 .red { position: absolute; pointer-events: auto; border-radius: 26%; transition: transform .18s ease, box-shadow .18s ease; }
 .red:hover, .red:focus-visible { transform: scale(1.08); box-shadow: 0 0 0 .35cqw rgba(255, 255, 255, .35), 0 0 2.4cqw rgba(238, 53, 37, .55); }
@@ -313,13 +312,13 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 @media (max-aspect-ratio: 4 / 5) {
   .heroe { height: min(100svh, 189.6vw); min-height: 0; --arte: url('/sigueme-movil.jpg'); --proporcion: 960 / 1820; }
   .heroe-lienzo { width: min(100cqw, 100cqh * 960 / 1820); } /* vertical: siempre completa, el texto de abajo no se recorta */
-  .heroe-lema { right: auto; left: 9%; top: 83%; font-size: 4cqw; }
-  .heroe-registro { left: 9%; right: 5%; top: 87.5%; gap: 1.2cqw; }
-  .heroe-registro::before { inset: -4cqw -9cqw -8cqw; background: radial-gradient(closest-side at 50% 50%, rgba(8, 10, 12, .8), rgba(8, 10, 12, .52) 60%, transparent); }
-  .heroe-ceja { font-size: 2.7cqw; gap: 2.4cqw; }
-  .heroe-ceja .linea { width: 6cqw; }
-  .heroe-registro h2 { font-size: 6.6cqw; white-space: nowrap; }
-  .heroe-detalle { font-size: 3.5cqw; }
+  .heroe-lema { right: auto; left: 9%; top: 90.4%; font-size: 4.4cqw; }
+  .heroe-lienzo::before { background: linear-gradient(180deg, rgba(8, 10, 12, .55), rgba(8, 10, 12, .15) 42%, transparent 55%); }
+  .heroe-registro { left: 9%; width: 82%; top: 17%; transform: none; gap: 2.4cqw; }
+  .heroe-ceja { font-size: 2.9cqw; gap: 2.6cqw; }
+  .heroe-ceja .linea { width: 7cqw; }
+  .heroe-registro h2 { font-size: 12.4cqw; }
+  .heroe-detalle { font-size: 4.4cqw; max-width: 26ch; }
   .red-instagram { left: 60.4%; top: 81.6%; width: 8.2%; }
   .red-facebook { left: 69.6%; top: 81.4%; width: 9.2%; }
 }
