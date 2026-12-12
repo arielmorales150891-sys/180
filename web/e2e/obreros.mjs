@@ -14,6 +14,7 @@ const log = t => { paso = t; console.log('·', t); };
 try {
   const p = await navegador.newPage();
   await p.goto(BASE + '/#/');
+  await p.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await p.getByLabel('Usuario').fill('sierpe.obreros');
   await p.getByLabel('Contraseña').fill(claves['sierpe.obreros']);
   await p.getByRole('button', { name: 'Entrar' }).click();

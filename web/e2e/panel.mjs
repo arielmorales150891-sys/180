@@ -26,6 +26,7 @@ async function pagina(ancho = 1280) {
 }
 async function entrar(p, usuario, clave = claves[usuario]) {
   await p.goto(BASE + '/#/');
+  await p.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await p.getByLabel('Usuario').fill(usuario);
   await p.getByLabel('Contraseña').fill(clave);
   await p.getByRole('button', { name: 'Entrar' }).click();
@@ -318,6 +319,7 @@ try {
   await cfg.getByRole('button', { name: 'Listo, ya las guardé' }).click();
   const vieja = await pagina();
   await vieja.goto(BASE + '/#/');
+  await vieja.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await vieja.getByLabel('Usuario').fill('pruebae2e.general');
   await vieja.getByLabel('Contraseña').fill(claveGeneral);
   await vieja.getByRole('button', { name: 'Entrar' }).click();
