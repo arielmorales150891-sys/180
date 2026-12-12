@@ -12,9 +12,12 @@ import { Finanzas } from './Finanzas';
 import { RegistrarPago } from './Pagos';
 import { Configuracion } from './Configuracion';
 import { Advertencias, contarPendientes } from './Advertencias';
+import { ListaEspera, contarEnEspera } from './ListaEspera';
+import { Metas } from './Metas';
+import { Atendidos } from './Atendidos';
 import { Logo180, Marca } from './Marca';
 
-const ROLES = { iglesia_general: 'Iglesia', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180', admin_config: 'Admin Configuración', enfermeria: 'Enfermería (solo lectura)' };
+const ROLES = { iglesia_general: 'Iglesia', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180', admin_config: 'Admin Configuración', enfermeria: 'Enfermería (solo lectura)', director: 'Director (solo lectura)' };
 
 /** Ruta del hash: «#/finanzas?iglesia=3» → { ruta: '/finanzas', params }. */
 function useRuta() {
@@ -40,6 +43,7 @@ export function App() {
   const [falla, setFalla] = useState('');
   const { ruta, params, completa } = useRuta();
   const [pendientes, setPendientes] = useState<number | null>(null);
+  const [enEspera, setEnEspera] = useState<number | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSesion(data.session));
@@ -58,7 +62,10 @@ export function App() {
   const recargarCatalogo = useCallback(() => cargarCatalogo().then(setCatalogo), []);
   // Contador de advertencias pendientes en el menú (se actualiza al navegar).
   const esAdminPerfil = !!perfil && esAdmin(perfil.rol);
-  const contar = useCallback(() => { contarPendientes().then(setPendientes).catch(() => {}); }, []);
+  const contar = useCallback(() => {
+    contarPendientes().then(setPendientes).catch(() => {});
+    contarEnEspera().then(setEnEspera).catch(() => {});
+  }, []);
   useEffect(() => { if (esAdminPerfil) contar(); }, [esAdminPerfil, completa, contar]);
   useEffect(() => {
     if (!esAdminPerfil) return;
@@ -83,10 +90,13 @@ export function App() {
   const ampliada = admin && params.get('ampliada') === '1';
   const pIglesia = numero(params.get('iglesia')), pCampamento = numero(params.get('campamento'));
 
+  const enfermeria = perfil.rol === 'enfermeria';
   const menu: [string, string][] = admin ? [
-    ['/asistencia', 'Asistencia'], ['/', 'Campistas'], ['/advertencias', 'Advertencias'], ['/finanzas', 'Finanzas'], ['/pago', 'Registrar pago'],
+    ['/asistencia', 'Asistencia'], ['/', 'Campistas'], ['/advertencias', 'Advertencias'], ['/espera', 'Lista de espera'], ['/metas', 'Metas'],
+    ['/finanzas', 'Finanzas'], ['/pago', 'Registrar pago'],
     ['/obreros', 'Obreros y pastores'], ...(config ? [['/configuracion', 'Configuración'] as [string, string]] : []),
-  ] : [];
+  ] : enfermeria ? [['/', 'Campistas'], ['/atendidos', 'Atendidos']] : [];
+  const insignias: Record<string, number | null> = { '/advertencias': pendientes, '/espera': enEspera };
   const activo = (r: string) => r === '/' ? ruta === '/' || ruta === '/campistas' || ruta.startsWith('/registro') || ruta === '/nuevo' : ruta === r;
 
   let contenido;
@@ -96,6 +106,9 @@ export function App() {
   else if (admin && ruta === '/asistencia') contenido = <Asistencia key={completa} catalogo={catalogo} iglesiaId={pIglesia} ir={ir} />;
   else if (admin && ruta === '/finanzas') contenido = <Finanzas key={completa} catalogo={catalogo} iglesiaId={pIglesia} ampliada={ampliada} ir={ir} />;
   else if (admin && ruta === '/advertencias') contenido = <Advertencias catalogo={catalogo} abrir={id => ir('/registro/' + id)} alCambiar={contar} />;
+  else if (admin && ruta === '/espera') contenido = <ListaEspera catalogo={catalogo} abrir={id => ir('/registro/' + id)} alCambiar={contar} />;
+  else if (admin && ruta === '/metas') contenido = <Metas catalogo={catalogo} />;
+  else if (enfermeria && ruta === '/atendidos') contenido = <Atendidos catalogo={catalogo} abrir={id => ir('/registro/' + id)} />;
   else if (admin && ruta === '/pago') contenido = <RegistrarPago catalogo={catalogo} />;
   else if (config && ruta === '/configuracion') contenido = <Configuracion perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} />;
   else contenido = <Lista key={completa} perfil={perfil} catalogo={catalogo} abrir={id => ir('/registro/' + id)} nuevo={() => ir('/nuevo')}
@@ -108,10 +121,10 @@ export function App() {
         <header className="barra-superior isla">
           <Marca href="#/" />
           {menu.length > 0 && (
-            <nav className="menu" aria-label="Panel de administración">
+            <nav className="menu" aria-label={admin ? 'Panel de administración' : 'Menú'}>
               {menu.map(([r, t]) => (
                 <a key={r} href={'#' + r} className={activo(r) ? 'activo' : ''} aria-current={activo(r) ? 'page' : undefined}>
-                  {t}{r === '/advertencias' && !!pendientes && <span className="insignia" aria-label={`${pendientes} pendientes`}>{pendientes}</span>}
+                  {t}{!!insignias[r] && <span className="insignia" aria-label={`${insignias[r]} pendientes`}>{insignias[r]}</span>}
                 </a>
               ))}
             </nav>

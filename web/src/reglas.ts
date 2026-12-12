@@ -1,7 +1,9 @@
 // Reglas del formulario de registro. Sin dependencias de React ni de Supabase para poder probarlas.
 // La base de datos aplica las mismas reglas; aquí solo se adelantan para avisar antes de guardar.
 
-export type Rol = 'iglesia_general' | 'iglesia_campamento' | 'admin' | 'admin_config' | 'enfermeria';
+export type Rol = 'iglesia_general' | 'iglesia_campamento' | 'admin' | 'admin_config' | 'enfermeria' | 'director';
+/** aprobado y pendiente_revision están en el campamento; en_espera: cupo lleno; rechazado: la administración no lo aceptó. */
+export type Estado = 'aprobado' | 'pendiente_revision' | 'en_espera' | 'rechazado';
 export type Tipo = 'campista' | 'lider' | 'staff';
 export type Genero = 'hombre' | 'mujer';
 
@@ -10,6 +12,10 @@ export interface Iglesia { id: number; nombre: string; activa: boolean; cuenta?:
 export interface Campamento {
   id: number; nombre: string; edad_min: number | null; edad_max: number | null; es_grupal: boolean;
   tipos_permitidos: Tipo[]; fecha_inicio: string | null; fecha_fin?: string | null; orden: number; activo: boolean; cuenta?: string | null;
+  /** Máximo de campistas y líderes; null = sin límite. */
+  cupo?: number | null;
+  /** Si está cerrada, las iglesias ya no agregan ni modifican registros. */
+  inscripcion_abierta?: boolean;
 }
 export interface Costo { campamento_id: number; tipo: Tipo; monto: number }
 
@@ -30,7 +36,13 @@ export interface Ficha {
 }
 
 export const esAdmin = (rol: Rol) => rol === 'admin' || rol === 'admin_config';
-export const puedeEscribir = (rol: Rol) => rol !== 'enfermeria';
+export const puedeEscribir = (rol: Rol) => rol !== 'enfermeria' && rol !== 'director';
+/** Roles que consultan todo (o todo su campamento) sin editar: ven todas las iglesias y el Staff. */
+export const esConsulta = (rol: Rol) => rol === 'enfermeria' || rol === 'director';
+export const esIglesia = (rol: Rol) => rol === 'iglesia_general' || rol === 'iglesia_campamento';
+/** Las iglesias solo agregan o modifican mientras la inscripción del campamento está abierta. */
+export const inscripcionCerrada = (rol: Rol, c: Campamento | undefined) => esIglesia(rol) && c?.inscripcion_abierta === false;
+export const enCampamento = (e: Estado) => e === 'aprobado' || e === 'pendiente_revision';
 
 export function fichaVacia(perfil: Perfil): Ficha {
   return {

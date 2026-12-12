@@ -1,10 +1,13 @@
 import { supabase } from './supabase';
 
-// Permiso firmado y foto de cédula. Bucket privado «documentos»; ruta: <id del registro>/<clase>-<marca>.<ext>.
-export type Clase = 'permiso' | 'cedula';
-export const CLASES: Record<Clase, { titulo: string; columna: 'permiso_path' | 'cedula_foto_path' }> = {
-  permiso: { titulo: 'Permiso firmado', columna: 'permiso_path' },
-  cedula: { titulo: 'Foto de cédula', columna: 'cedula_foto_path' },
+// Permiso firmado y foto de cédula (hasta 2 archivos: frente y reverso, o un PDF/Word).
+// Bucket privado «documentos»; ruta: <id del registro>/<prefijo>-<marca>.<ext>.
+export type Clase = 'permiso' | 'cedula' | 'cedula2';
+export type Columna = 'permiso_path' | 'cedula_foto_path' | 'cedula_foto2_path';
+export const CLASES: Record<Clase, { titulo: string; columna: Columna; prefijo: 'permiso' | 'cedula'; opcional?: boolean }> = {
+  permiso: { titulo: 'Permiso firmado', columna: 'permiso_path', prefijo: 'permiso' },
+  cedula: { titulo: 'Foto de cédula', columna: 'cedula_foto_path', prefijo: 'cedula' },
+  cedula2: { titulo: 'Foto de cédula (2.º archivo)', columna: 'cedula_foto2_path', prefijo: 'cedula', opcional: true },
 };
 
 const BUCKET = 'documentos';
@@ -41,7 +44,7 @@ export function revisarArchivo(a: { name: string; type: string; size: number }):
 }
 
 export function rutaNueva(registroId: string, clase: Clase, ext: string, ahora = Date.now()) {
-  return `${registroId}/${clase}-${ahora.toString(36)}.${ext}`;
+  return `${registroId}/${CLASES[clase].prefijo}-${ahora.toString(36)}.${ext}`;
 }
 
 export function esImagen(rutaOTipo: string) {
