@@ -467,16 +467,36 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 .registros li.rechazado button { background: #fbf3f2; border-color: #e9c2be; }
 .registros .extracto { font-size: .86rem; color: var(--tinta); white-space: pre-line; }
 
-.detalle-campamentos { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
-.detalle-campamentos.uno { grid-template-columns: 1fr; }
-.detalle-campamentos li { display: grid; gap: .1rem; padding: .65rem .85rem; background: #fff; border: 1px solid var(--borde); border-radius: 10px; font-size: .86rem; }
-.detalle-campamentos.uno li { grid-template-columns: auto 1fr; column-gap: 1rem; align-items: center; }
-.detalle-campamentos.uno .detalle-nombre { grid-row: span 3; font-size: 1rem; }
-.detalle-campamentos li.lleno { border-color: var(--espera-borde); }
-.detalle-campamentos li.cerrada { background: var(--cerrada); }
-.detalle-nombre { font-size: .95rem; }
-.detalle-fechas, .detalle-cupo { color: var(--tenue); }
-.detalle-cupo strong { color: var(--tinta); }
+.detalle-campamentos { list-style: none; padding: 0; margin: 0 0 1.1rem; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.detalle-campamentos.uno { grid-template-columns: minmax(0, 420px); }
+.detalle-campamentos li {
+  --tono: 34, 150, 84;
+  position: relative; overflow: hidden; display: grid; align-content: start; gap: .35rem; padding: .9rem 1rem 1rem; border-radius: 16px; font-size: .86rem;
+  background: linear-gradient(145deg, rgba(var(--tono), .22), rgba(var(--tono), .07) 60%, rgba(255, 255, 255, .35));
+  border: 1px solid rgba(var(--tono), .35);
+  box-shadow: 0 8px 24px rgba(var(--tono), .12), inset 0 1px 0 rgba(255, 255, 255, .7);
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
+}
+.detalle-campamentos li::before { content: ''; position: absolute; inset: -40% -20% auto auto; width: 70%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(var(--tono), .28), transparent 70%); pointer-events: none; }
+.detalle-campamentos li.lleno { --tono: 70, 110, 190; }
+.detalle-campamentos li.cerrada { --tono: 120, 110, 104; background: rgba(255, 255, 255, .55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7); }
+.detalle-cabeza { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.detalle-nombre { font-size: 1rem; }
+.detalle-campamentos .estado-inscripcion { padding: .12rem .6rem; border-radius: 999px; font-size: .74rem; letter-spacing: .02em; }
+.detalle-campamentos .estado-inscripcion.abierta { background: rgba(34, 150, 84, .16); color: #17602f; }
+.detalle-campamentos .estado-inscripcion.abierta::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: .35rem; border-radius: 50%; background: #22a052; box-shadow: 0 0 0 3px rgba(34, 160, 82, .25); vertical-align: .05em; }
+.detalle-campamentos li.lleno .estado-inscripcion.abierta { background: rgba(70, 110, 190, .14); color: var(--espera-tinta); }
+.detalle-campamentos li.lleno .estado-inscripcion.abierta::before { background: #4a6fc0; box-shadow: 0 0 0 3px rgba(74, 111, 192, .25); }
+.detalle-campamentos .estado-inscripcion.cerrada { background: rgba(122, 42, 31, .1); }
+.detalle-cifra { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .45rem; }
+.detalle-numero { font-size: 2.3rem; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: #135a2b; font-variant-numeric: tabular-nums; }
+.detalle-numero.sin-limite { font-size: 1.45rem; }
+.detalle-campamentos li.lleno .detalle-numero { color: var(--espera-tinta); }
+.detalle-campamentos li.cerrada .detalle-numero { color: var(--tenue); }
+.detalle-etiqueta { color: var(--tinta); opacity: .75; font-size: .82rem; }
+.detalle-barra { display: block; height: 5px; border-radius: 999px; background: rgba(var(--tono), .15); overflow: hidden; }
+.detalle-barra > span { display: block; height: 100%; border-radius: inherit; background: rgb(var(--tono)); }
+.detalle-fechas { color: var(--tenue); font-size: .8rem; }
 .estado-inscripcion { font-weight: 650; font-size: .82rem; }
 .estado-inscripcion.abierta { color: #1f6b30; }
 .estado-inscripcion.cerrada { color: #7a2a1f; }
@@ -512,3 +532,15 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 .grupo-atendidos { display: grid; gap: .6rem; }
 .grupo-atendidos h3 { margin: 0; font-size: 1.1rem; }
 .grupo-atendidos h4 { margin: .4rem 0 0; font-size: .95rem; color: var(--tenue); }
+@media (max-width: 600px) {
+  .detalle-campamentos { grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .detalle-campamentos.uno { grid-template-columns: 1fr; }
+  .detalle-campamentos li { padding: .7rem .75rem .75rem; border-radius: 14px; gap: .25rem; }
+  .detalle-campamentos:not(.uno) .detalle-cabeza { flex-direction: column; align-items: flex-start; gap: .25rem; }
+  .detalle-campamentos .detalle-nombre { font-size: .92rem; }
+  .detalle-campamentos .estado-inscripcion { font-size: .68rem; }
+  .detalle-numero { font-size: 1.9rem; }
+  .detalle-numero.sin-limite { font-size: 1.15rem; }
+  .detalle-etiqueta { font-size: .74rem; }
+  .detalle-fechas { font-size: .72rem; }
+}

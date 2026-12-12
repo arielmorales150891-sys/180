@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { Campamento, Costo, Estado, Iglesia, Perfil } from './reglas';
+import { porFecha } from './reglas';
 import type { RegistroCompleto } from './exportarLista';
 
 export interface Catalogo { iglesias: Iglesia[]; campamentos: Campamento[]; costos: Costo[] }
@@ -18,7 +19,7 @@ export async function cargarCatalogo(): Promise<Catalogo> {
   ]);
   const error = i.error ?? c.error ?? k.error;
   if (error) throw error;
-  return { iglesias: i.data as Iglesia[], campamentos: c.data as Campamento[], costos: k.data as Costo[] };
+  return { iglesias: i.data as Iglesia[], campamentos: (c.data as Campamento[]).sort(porFecha), costos: k.data as Costo[] };
 }
 
 export interface FilaLista {

@@ -104,9 +104,16 @@ export function tiposDisponibles(rol: Rol, c: Campamento | undefined): Tipo[] {
   return base.filter(t => t !== 'staff' || esAdmin(rol));
 }
 
+/** Orden de los campamentos en toda la app: por fecha de inicio; los que no tienen fecha (y Obreros) van al final. */
+export function porFecha(a: Campamento, b: Campamento): number {
+  if (a.es_grupal !== b.es_grupal) return a.es_grupal ? 1 : -1;
+  const fa = a.fecha_inicio ?? '9999', fb = b.fecha_inicio ?? '9999';
+  return fa < fb ? -1 : fa > fb ? 1 : a.orden - b.orden;
+}
+
 /** Campamentos que el usuario puede elegir en el formulario individual. */
 export function campamentosElegibles(perfil: Perfil, campamentos: Campamento[]): Campamento[] {
-  const activos = campamentos.filter(c => c.activo).sort((a, b) => a.orden - b.orden);
+  const activos = campamentos.filter(c => c.activo).sort(porFecha);
   if (perfil.rol === 'iglesia_campamento') return activos.filter(c => c.id === perfil.campamento_id);
   if (perfil.rol === 'iglesia_general') return activos.filter(c => !c.es_grupal);
   return activos;

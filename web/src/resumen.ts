@@ -29,15 +29,16 @@ export function sumar<T>(filas: T[], columnas: readonly Numericas<T>[]): Record<
   return total;
 }
 
-/** Agrupa por iglesia (orden alfabético, sin importar tildes) y, dentro, por el orden del campamento. */
-export function agruparPorIglesia<T extends { iglesia_id: number; iglesia: string; orden: number }>(
-  filas: T[], columnas: readonly Numericas<T>[],
+/** Agrupa por iglesia (orden alfabético, sin importar tildes) y, dentro, por campamento: según `posicion` (la del catálogo, por fecha) o, si falta, por `orden`. */
+export function agruparPorIglesia<T extends { iglesia_id: number; campamento_id: number; iglesia: string; orden: number }>(
+  filas: T[], columnas: readonly Numericas<T>[], posicion?: ReadonlyMap<number, number>,
 ): { grupos: Grupo<T>[]; total: Record<string, number> } {
   const mapa = new Map<number, T[]>();
   for (const f of filas) mapa.set(f.iglesia_id, [...(mapa.get(f.iglesia_id) ?? []), f]);
   const grupos = [...mapa.values()]
     .map(fs => {
-      const ordenadas = [...fs].sort((a, b) => a.orden - b.orden);
+      const lugar = (f: T) => posicion?.get(f.campamento_id) ?? 1000 + f.orden;
+      const ordenadas = [...fs].sort((a, b) => lugar(a) - lugar(b));
       return { iglesia_id: fs[0].iglesia_id, iglesia: fs[0].iglesia, filas: ordenadas, subtotal: sumar(ordenadas, columnas) };
     })
     .sort((a, b) => a.iglesia.localeCompare(b.iglesia, 'es'));
@@ -71,4 +72,9 @@ export async function cargarFinanzas(): Promise<{ filas: FilaFinanzas[]; pagos: 
   const error = f.error ?? p.error;
   if (error) throw error;
   return { filas: f.data as FilaFinanzas[], pagos: p.data as Pago[] };
+}
+
+/** Posición de cada campamento en el catálogo (que ya viene ordenado por fecha). */
+export function posiciones(campamentos: readonly { id: number }[]): Map<number, number> {
+  return new Map(campamentos.map((c, i) => [c.id, i]));
 }

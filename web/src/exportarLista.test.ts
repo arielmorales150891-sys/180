@@ -4,7 +4,7 @@ import type { Catalogo, FilaLista } from './datos';
 
 const catalogo = {
   iglesias: [{ id: 1, nombre: 'Heredia', activa: true }, { id: 2, nombre: 'Alajuela', activa: true }],
-  campamentos: [{ id: 10, nombre: '9-10 años', orden: 2 }, { id: 20, nombre: '6-8 años', orden: 1 }],
+  campamentos: [{ id: 20, nombre: '6-8 años', orden: 1 }, { id: 10, nombre: '9-10 años', orden: 2 }],
   costos: [],
 } as unknown as Catalogo;
 
