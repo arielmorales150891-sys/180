@@ -24,6 +24,7 @@ const textoXlsx = datos => Object.values(unzipSync(new Uint8Array(datos))).map(x
 
 async function entrar(pagina, usuario) {
   await pagina.goto(BASE + '/#/');
+  await pagina.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await pagina.getByLabel('Usuario').fill(usuario);
   await pagina.getByLabel('Contraseña').fill(claves[usuario]);
   await pagina.getByRole('button', { name: 'Entrar' }).click();
@@ -58,6 +59,7 @@ try {
 
   log('login incorrecto');
   await pagina.goto(BASE);
+  await pagina.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await pagina.getByLabel('Usuario').fill('alajuela.c0608');
   await pagina.getByLabel('Contraseña').fill('incorrecta');
   await pagina.getByRole('button', { name: 'Entrar' }).click();

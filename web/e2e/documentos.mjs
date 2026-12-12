@@ -18,6 +18,7 @@ const log = t => { paso = t; console.log('·', t); };
 
 async function entrar(pagina, usuario) {
   await pagina.goto(BASE + '/#/');
+  await pagina.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await pagina.getByLabel('Usuario').fill(usuario);
   await pagina.getByLabel('Contraseña').fill(claves[usuario]);
   await pagina.getByRole('button', { name: 'Entrar' }).click();

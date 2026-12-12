@@ -308,25 +308,50 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
   .red-facebook { left: 69.6%; top: 81.4%; width: 9.2%; }
 }
 
-.acceso {
-  display: grid; grid-template-columns: 1.1fr minmax(320px, 520px); gap: 4rem; align-items: center; padding: 6rem 7vw;
-  background: radial-gradient(ellipse at 100% 100%, #fdecea, transparent 55%), #fff; scroll-margin-top: 90px;
+/* ── Acceso: tarjeta de vidrio que se abre sobre la portada ── */
+.acceso-velo {
+  position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 40%, rgba(238, 53, 37, .22), rgba(8, 8, 10, .55) 70%);
+  -webkit-backdrop-filter: blur(6px) saturate(1.2); backdrop-filter: blur(6px) saturate(1.2);
+  animation: velo-entra .25s ease both;
 }
-.acceso h2 { font-size: clamp(2.8rem, 6.6vw, 6rem); font-weight: 800; letter-spacing: -.055em; line-height: .98; margin: 1.2rem 0 1.4rem; }
-.acceso h2 em { display: block; color: var(--rojo); font-weight: 900; font-style: italic; }
-.acceso-texto > p:last-child { color: var(--tenue); font-size: 1.08rem; max-width: 46ch; }
-.tarjeta-acceso {
-  display: grid; gap: 1.1rem; background: #fff; border: 1px solid var(--borde); border-radius: 26px; padding: clamp(1.4rem, 3vw, 2.6rem);
-  box-shadow: 0 24px 60px rgba(20, 10, 8, .08);
+.tarjeta-vidrio {
+  position: relative; width: min(100%, 410px); padding: 2rem 1.8rem 1.8rem; border-radius: 28px; color: #fff;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .08));
+  border: 1px solid rgba(255, 255, 255, .42);
+  -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(255, 255, 255, .12);
+  animation: tarjeta-entra .35s cubic-bezier(.2, .8, .2, 1) both;
 }
-.tarjeta-acceso-titulo { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: .4rem; }
-.tarjeta-acceso-titulo h3 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); font-weight: 800; letter-spacing: -.04em; margin: 0; line-height: 1.1; }
-.tarjeta-acceso-titulo p { color: var(--tenue); margin-top: .35rem; }
-.mosaico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--rojo-suave); color: var(--rojo); flex: none; }
-.mosaico .icono { width: 24px; height: 24px; }
-.tarjeta-acceso label { font-weight: 700; }
-.tarjeta-acceso input { min-height: 52px; border-radius: 14px; padding-inline: 1rem; font-size: 1rem; }
-.tarjeta-acceso .primario { min-height: 54px; font-size: 1.02rem; margin-top: .3rem; }
+.tarjeta-vidrio::before { /* brillo diagonal del vidrio */
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, .28) 0%, transparent 38%);
+}
+.tarjeta-vidrio > * { position: relative; }
+.vidrio-logo { display: block; width: 96px; margin: 0 auto .6rem; color: #fff; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .3)); }
+.tarjeta-vidrio h2 { text-align: center; font-size: 1.55rem; font-weight: 800; letter-spacing: -.03em; margin: 0 0 1.3rem; text-shadow: 0 2px 12px rgba(0, 0, 0, .3); }
+.tarjeta-vidrio form { display: grid; gap: 1rem; }
+.tarjeta-vidrio label { font-weight: 700; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .3); }
+.tarjeta-vidrio input {
+  min-height: 52px; border-radius: 14px; padding-inline: 1rem; font-size: 1rem; color: #fff;
+  background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .4);
+}
+.tarjeta-vidrio input::placeholder { color: rgba(255, 255, 255, .7); }
+.tarjeta-vidrio input:focus { outline: none; background: rgba(255, 255, 255, .24); border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .3); }
+.tarjeta-vidrio input:-webkit-autofill { -webkit-text-fill-color: #fff; transition: background-color 9999s; }
+.tarjeta-vidrio .primario { min-height: 54px; font-size: 1.02rem; margin-top: .3rem; box-shadow: 0 10px 28px rgba(238, 53, 37, .45); }
+.tarjeta-vidrio .ver-clave { color: rgba(255, 255, 255, .85); }
+.tarjeta-vidrio .ver-clave:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+.vidrio-error { margin: 0; padding: .65rem .85rem; border-radius: 12px; font-weight: 600; font-size: .92rem; color: #fff; background: rgba(120, 10, 0, .55); border: 1px solid rgba(255, 170, 160, .6); }
+.vidrio-cerrar {
+  position: absolute; top: .8rem; right: .8rem; width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer;
+  border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .14); color: #fff; z-index: 1;
+}
+.vidrio-cerrar:hover { background: rgba(255, 255, 255, .28); }
+.vidrio-cerrar .icono { width: 18px; height: 18px; }
+@keyframes velo-entra { from { opacity: 0; } }
+@keyframes tarjeta-entra { from { opacity: 0; transform: translateY(18px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .acceso-velo, .tarjeta-vidrio { animation: none; } }
 .con-boton { position: relative; }
 .con-boton input { padding-right: 3.2rem; width: 100%; }
 .ver-clave { position: absolute; right: .4rem; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--tenue); cursor: pointer; display: grid; place-items: center; }
@@ -360,7 +385,6 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
   .barra-superior.isla { width: auto; }
 }
 @media (max-width: 860px) {
-  .acceso { grid-template-columns: 1fr; gap: 2.2rem; padding: 3.5rem 5vw; }
 }
 @media (max-width: 720px) {
   .isla { padding: .35rem .35rem .35rem 1rem; gap: .7rem; }

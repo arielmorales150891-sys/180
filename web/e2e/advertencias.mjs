@@ -22,6 +22,7 @@ async function pagina(opciones = { viewport: { width: 1280, height: 900 } }) {
 }
 async function entrar(p, usuario) {
   await p.goto(BASE + '/#/');
+  await p.getByRole('button', { name: 'Ingresar', exact: true }).click();
   await p.getByLabel('Usuario').fill(usuario);
   await p.getByLabel('Contraseña').fill(claves[usuario]);
   await p.getByRole('button', { name: 'Entrar' }).click();
