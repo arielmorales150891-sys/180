@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Campamento, Costo, Iglesia, Perfil } from './reglas';
+import type { Campamento, Costo, Estado, Iglesia, Perfil } from './reglas';
 import type { RegistroCompleto } from './exportarLista';
 
 export interface Catalogo { iglesias: Iglesia[]; campamentos: Campamento[]; costos: Costo[] }
@@ -13,7 +13,7 @@ export async function cargarPerfil(userId: string): Promise<Perfil | null> {
 export async function cargarCatalogo(): Promise<Catalogo> {
   const [i, c, k] = await Promise.all([
     supabase.from('iglesias').select('id,nombre,activa,cuenta').order('nombre'),
-    supabase.from('campamentos').select('id,nombre,edad_min,edad_max,es_grupal,tipos_permitidos,fecha_inicio,fecha_fin,orden,activo,cuenta').order('orden'),
+    supabase.from('campamentos').select('id,nombre,edad_min,edad_max,es_grupal,tipos_permitidos,fecha_inicio,fecha_fin,orden,activo,cuenta,cupo,inscripcion_abierta').order('orden'),
     supabase.from('costos').select('campamento_id,tipo,monto'),
   ]);
   const error = i.error ?? c.error ?? k.error;
@@ -23,7 +23,7 @@ export async function cargarCatalogo(): Promise<Catalogo> {
 
 export interface FilaLista {
   id: string; codigo: string; nombre: string; apellido: string; segundo_apellido: string; tipo: 'campista' | 'lider' | 'staff';
-  genero: 'hombre' | 'mujer'; edad: number; estado: 'aprobado' | 'pendiente_revision'; iglesia: string; iglesia_id: number;
+  genero: 'hombre' | 'mujer'; edad: number; estado: Estado; iglesia: string; iglesia_id: number;
   campamento: string; campamento_id: number; falta_permiso: boolean; falta_cedula: boolean;
 }
 
@@ -44,4 +44,13 @@ export async function cargarInscritos(): Promise<RegistroCompleto[]> {
     'retiro1_nombre,retiro1_telefono,retiro2_nombre,retiro2_telefono,estado');
   if (error) throw error;
   return data as unknown as RegistroCompleto[];
+}
+
+export interface Cupo { campamento_id: number; cupo: number | null; ocupados: number; disponibles: number | null; en_espera: number | null }
+
+/** Cupo de cada campamento (cantidades globales, sin datos de nadie). */
+export async function cargarCupos(): Promise<Cupo[]> {
+  const { data, error } = await supabase.rpc('cupos');
+  if (error) throw error;
+  return data as Cupo[];
 }

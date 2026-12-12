@@ -343,6 +343,110 @@ select pg_temp.como('00000000-0000-4000-8000-000000000005');
 select pg_temp.ok(pg_temp.filas('delete from storage.objects where name like ''99999999-%''') = 1, 'Admin Configuración borra archivos sueltos');
 select pg_temp.ok((select permiso_path is null from registros where id = '10000000-0000-4000-8000-000000000001'), 'el registro vuelve a marcar que falta el permiso');
 
+-- ── Cupos y lista de espera ──
+select pg_temp.sistema();
+update public.campamentos set cupo = 1 where nombre = '11-12 años';
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000001', 'Alajuela', '11-12 años', 'campista', 11)) = 1, 'primer registro entra en el cupo');
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '20000000-0000-4000-8000-000000000001'), 'dentro del cupo queda aprobado');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000002', 'Alajuela', '11-12 años', 'campista', 11)) = 1, 'con el cupo lleno igual se guarda');
+select pg_temp.ok((select estado = 'en_espera' from registros where id = '20000000-0000-4000-8000-000000000002'), 'con el cupo lleno queda en lista de espera');
+select pg_temp.ok((select disponibles = 0 and ocupados = 1 and en_espera is null from cupos() where campamento_id = (select id from campamentos where nombre = '11-12 años')), 'la iglesia ve el cupo disponible, no la lista de espera');
+select pg_temp.ok((select cupo is null and disponibles is null from cupos() where campamento_id = (select id from campamentos where nombre = '9-10 años')), 'sin cupo no hay límite');
+select pg_temp.ok(not exists (select 1 from cupos() where campamento_id = (select id from campamentos where nombre = 'Obreros y pastores')), 'obreros no maneja cupo');
+select pg_temp.filas('update registros set estado = ''aprobado'' where id = ''20000000-0000-4000-8000-000000000002''');
+select pg_temp.ok((select estado = 'en_espera' from registros where id = '20000000-0000-4000-8000-000000000002'), 'la iglesia no saca a nadie de la lista de espera');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''Carla'', fecha_nacimiento = fecha_nacimiento - 3 where id = ''20000000-0000-4000-8000-000000000002''') = 1, 'la iglesia edita un registro en espera');
+select pg_temp.ok((select estado = 'en_espera' from registros where id = '20000000-0000-4000-8000-000000000002'), 'editar no lo saca de la lista de espera');
+select pg_temp.ok((select campistas_hombre + campistas_mujer = 1 from v_asistencia where iglesia = 'Alajuela' and campamento = '11-12 años'), 'asistencia no cuenta la lista de espera');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000003', 'Alajuela', '11-12 años', 'lider', 30)) = 1, 'los líderes también cuentan para el cupo');
+select pg_temp.ok((select estado = 'en_espera' from registros where id = '20000000-0000-4000-8000-000000000003'), 'los líderes también cuentan para el cupo (estado)');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok((select en_espera = 2 from cupos() where campamento_id = (select id from campamentos where nombre = '11-12 años')), 'la administración ve cuántos esperan');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000004', 'Aserrí', '11-12 años', 'staff', 30)) = 1, 'Staff no ocupa cupo');
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '20000000-0000-4000-8000-000000000004'), 'Staff no ocupa cupo (estado)');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''20000000-0000-4000-8000-000000000002''') = 1, 'la administración acepta a alguien de la lista de espera');
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '20000000-0000-4000-8000-000000000002'), 'aceptado queda en el campamento aunque pase del cupo');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''rechazado'' where id = ''20000000-0000-4000-8000-000000000003''') = 1, 'la administración no acepta a alguien');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000005', 'Aserrí', '11-12 años', 'campista', 12)) = 1, 'la administración puede registrar con el cupo lleno');
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '20000000-0000-4000-8000-000000000005'), 'la administración puede registrar con el cupo lleno (estado)');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000007', 'Aserrí', '11-12 años', 'campista', 15)) = 1, 'admin registra fuera de rango');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''en_espera'' where id = ''20000000-0000-4000-8000-000000000007''') = 1, 'admin pasa un registro a lista de espera');
+select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''20000000-0000-4000-8000-000000000007''') = 1, 'al aceptarlo, la edad fuera de rango sigue pendiente');
+select pg_temp.ok((select estado = 'pendiente_revision' from registros where id = '20000000-0000-4000-8000-000000000007'), 'al aceptarlo, la edad fuera de rango sigue pendiente (estado)');
+select pg_temp.ok(pg_temp.filas('update campamentos set cupo = 50 where nombre = ''11-12 años''') = 0, 'Admin 180 no cambia cupos');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.filas('update registros set estado = ''aprobado'', revisado_por = ''00000000-0000-4000-8000-000000000001'' where id = ''20000000-0000-4000-8000-000000000003''');
+select pg_temp.ok((select estado = 'rechazado' and revisado_por is null from registros where id = '20000000-0000-4000-8000-000000000003'), 'la iglesia no cambia un no aceptado ni falsifica quién revisó');
+select pg_temp.ok(pg_temp.filas('update registros set campamento_id = (select id from campamentos where nombre = ''13-14 años''), tipo = ''lider'' where id = ''20000000-0000-4000-8000-000000000003''') = 1, 'pasarlo a un campamento con espacio lo deja entrar');
+select pg_temp.ok((select estado = 'aprobado' from registros where id = '20000000-0000-4000-8000-000000000003'), 'pasarlo a un campamento con espacio lo deja entrar (estado)');
+select pg_temp.ok(pg_temp.filas('update registros set campamento_id = (select id from campamentos where nombre = ''11-12 años'') where id = ''20000000-0000-4000-8000-000000000003''') = 1, 'pasarlo a un campamento lleno lo manda a lista de espera');
+select pg_temp.ok((select estado = 'en_espera' from registros where id = '20000000-0000-4000-8000-000000000003'), 'pasarlo a un campamento lleno lo manda a lista de espera (estado)');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('update campamentos set cupo = null where nombre = ''11-12 años''') = 1, 'Admin Configuración cambia el cupo');
+
+-- ── Cierre manual de la inscripción ──
+select pg_temp.ok(pg_temp.filas('update campamentos set inscripcion_abierta = false where nombre in (''11-12 años'', ''Obreros y pastores'')') = 2, 'Admin Configuración cierra la inscripción');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '11-12 años', 'campista', 11), 'cerrada: la iglesia no agrega');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''Z'' where id = ''20000000-0000-4000-8000-000000000001''') = 0, 'cerrada: la iglesia no modifica');
+select pg_temp.ok(pg_temp.filas('delete from registros where id = ''20000000-0000-4000-8000-000000000001''') = 0, 'cerrada: la iglesia no elimina');
+select pg_temp.falla('update registros set campamento_id = (select id from campamentos where nombre = ''11-12 años'') where id = ''10000000-0000-4000-8000-000000000002''', 'cerrada: no se mueve nadie a ese campamento');
+select pg_temp.ok(pg_temp.cuenta('select * from registros where id = ''20000000-0000-4000-8000-000000000001''') = 1, 'cerrada: la iglesia sigue viendo sus registros');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '9-10 años', 'campista', 9)) = 1, 'los demás campamentos siguen abiertos');
+select pg_temp.como('00000000-0000-4000-8000-000000000008');
+select pg_temp.ok(pg_temp.filas('update registros_grupales set cantidad = 9') = 0, 'cerrada: obreros no cambia la cantidad');
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''Admin'' where id = ''20000000-0000-4000-8000-000000000001''') = 1, 'cerrada: la administración sí modifica');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('update campamentos set inscripcion_abierta = true') >= 2, 'se vuelve a abrir');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''Abierta'' where id = ''20000000-0000-4000-8000-000000000001''') = 1, 'abierta de nuevo: la iglesia modifica');
+
+-- ── Segunda foto de cédula ──
+select pg_temp.ok(pg_temp.filas('update registros set cedula_foto2_path = ''20000000-0000-4000-8000-000000000001/cedula-reverso.jpg'' where id = ''20000000-0000-4000-8000-000000000001''') = 1, 'guarda la segunda foto de cédula');
+select pg_temp.falla('update registros set cedula_foto2_path = ''20000000-0000-4000-8000-000000000002/cedula-x.jpg'' where id = ''20000000-0000-4000-8000-000000000001''', 'la segunda foto va en la carpeta del registro');
+
+-- ── Director de campamento (solo lectura de su campamento) ──
+select pg_temp.sistema();
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-000000000010', 'prueba-director@test.invalid'),
+  ('00000000-0000-4000-8000-000000000011', 'prueba-director-todos@test.invalid');
+insert into public.perfiles (user_id, usuario, rol, iglesia_id, campamento_id) values
+  ('00000000-0000-4000-8000-000000000010', 'prueba.director.c0608', 'director', null, (select id from campamentos where nombre = '6-8 años')),
+  ('00000000-0000-4000-8000-000000000011', 'prueba.director', 'director', null, null);
+select pg_temp.falla('insert into public.perfiles (user_id, usuario, rol, iglesia_id) values (''00000000-0000-4000-8000-000000000007'', ''prueba.dir.mal'', ''director'', 1)', 'un director no tiene iglesia');
+create temp table conteo as select c.nombre as campamento, count(*) as n from registros r join campamentos c on c.id = r.campamento_id group by c.nombre;
+grant select on conteo to authenticated;
+insert into storage.objects (bucket_id, name) values ('documentos', '10000000-0000-4000-8000-000000000003/cedula-dir.jpg'),
+  ('documentos', '10000000-0000-4000-8000-000000000002/cedula-dir.jpg');
+select pg_temp.como('00000000-0000-4000-8000-000000000010');
+select pg_temp.ok(pg_temp.cuenta('select * from registros') = (select n from conteo where campamento = '6-8 años') and (select n from conteo where campamento = '6-8 años') >= 3, 'director ve todos los registros de su campamento, de todas las iglesias');
+select pg_temp.ok(pg_temp.cuenta('select * from registros r join campamentos c on c.id = r.campamento_id where c.nombre <> ''6-8 años''') = 0, 'director no ve otros campamentos');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '6-8 años', 'campista', 7), 'director no inserta');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''X''') = 0 and pg_temp.filas('delete from registros') = 0, 'director no edita ni borra');
+select pg_temp.ok(pg_temp.cuenta('select * from storage.objects where name like ''%cedula-dir.jpg''') = 1, 'director ve los documentos de su campamento');
+select pg_temp.falla('insert into storage.objects (bucket_id, name) values (''documentos'', ''10000000-0000-4000-8000-000000000003/permiso-dir.pdf'')', 'director no sube documentos');
+select pg_temp.ok(pg_temp.cuenta('select * from notas_enfermeria') = 0 and pg_temp.cuenta('select * from pagos') = 0, 'director no ve notas de enfermería ni pagos');
+select pg_temp.ok(pg_temp.cuenta('select * from v_asistencia where campamento <> ''6-8 años''') = 0, 'director: la asistencia es solo de su campamento');
+select pg_temp.como('00000000-0000-4000-8000-000000000011');
+select pg_temp.ok(pg_temp.cuenta('select * from registros') = (select sum(n) from conteo), 'director sin campamento ve todos');
+
+-- ── Metas de campistas ──
+select pg_temp.como('00000000-0000-4000-8000-000000000004');
+select pg_temp.ok(pg_temp.filas('insert into metas (iglesia_id, campamento_id, meta) values ((select id from iglesias where nombre = ''Alajuela''), (select id from campamentos where nombre = ''6-8 años''), 20)') = 1, 'Admin 180 pone una meta');
+select pg_temp.ok((select actualizado_por = '00000000-0000-4000-8000-000000000004' from metas), 'la meta guarda quién la puso');
+select pg_temp.falla('insert into metas (iglesia_id, campamento_id, meta) values ((select id from iglesias where nombre = ''Alajuela''), (select id from campamentos where nombre = ''Obreros y pastores''), 5)', 'obreros no lleva meta');
+select pg_temp.falla('insert into metas (iglesia_id, campamento_id, meta) values (1, 1, -1)', 'meta no negativa');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('update metas set meta = 25') = 1, 'Admin Configuración cambia una meta');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.cuenta('select * from metas') = 0, 'una iglesia no ve metas');
+select pg_temp.falla('insert into metas (iglesia_id, campamento_id, meta) values ((select id from iglesias where nombre = ''Alajuela''), (select id from campamentos where nombre = ''9-10 años''), 5)', 'una iglesia no pone metas');
+select pg_temp.como('00000000-0000-4000-8000-000000000006');
+select pg_temp.ok(pg_temp.cuenta('select * from metas') = 0 and pg_temp.filas('delete from metas') = 0, 'enfermería no ve ni borra metas');
+select pg_temp.como('00000000-0000-4000-8000-000000000010');
+select pg_temp.ok(pg_temp.cuenta('select * from metas') = 0, 'director no ve metas');
+
 select pg_temp.sistema();
 select 'TODAS LAS PRUEBAS PASARON' as resultado;
 rollback;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
-import type { Catalogo } from './datos';
+import { cargarCupos, type Catalogo, type Cupo } from './datos';
 import { colones, mensajeError, type Campamento, type Perfil, type Rol, type Tipo } from './reglas';
 import {
   codigoCampamento, codigoIglesia, codigoValido, cuentasDeCampamento, cuentasDeIglesia, errorEdades, errorFechas, rangoFechas,
@@ -9,11 +9,11 @@ import {
 import { leerMonto } from './resumen';
 import { descargarXlsx } from './excel';
 
-type Pestana = 'campamentos' | 'iglesias' | 'cuentas' | 'temporada';
-const PESTANAS: [Pestana, string][] = [['campamentos', 'Campamentos y costos'], ['iglesias', 'Iglesias'], ['cuentas', 'Cuentas'], ['temporada', 'Cierre de temporada']];
+type Pestana = 'campamentos' | 'inscripcion' | 'iglesias' | 'cuentas' | 'temporada';
+const PESTANAS: [Pestana, string][] = [['campamentos', 'Campamentos y costos'], ['inscripcion', 'Inscripción y cupos'], ['iglesias', 'Iglesias'], ['cuentas', 'Cuentas'], ['temporada', 'Cierre de temporada']];
 const ROLES: Record<Rol, string> = {
   iglesia_general: 'Iglesia general', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180',
-  admin_config: 'Admin Configuración', enfermeria: 'Enfermería',
+  admin_config: 'Admin Configuración', enfermeria: 'Enfermería', director: 'Director de campamento',
 };
 const TIPOS: [Tipo, string][] = [['campista', 'Campista'], ['lider', 'Líder'], ['staff', 'Staff']];
 interface Clave { usuario: string; contrasena: string }
@@ -30,6 +30,7 @@ export function Configuracion({ perfil, catalogo, recargar }: { perfil: Perfil; 
         {PESTANAS.map(([p, t]) => <button key={p} className={pestana === p ? 'activa' : ''} aria-current={pestana === p} onClick={() => setPestana(p)}>{t}</button>)}
       </nav>
       {pestana === 'campamentos' && <Campamentos catalogo={catalogo} recargar={recargar} mostrarClaves={mostrarClaves} />}
+      {pestana === 'inscripcion' && <Inscripcion catalogo={catalogo} recargar={recargar} />}
       {pestana === 'iglesias' && <Iglesias catalogo={catalogo} recargar={recargar} mostrarClaves={mostrarClaves} />}
       {pestana === 'cuentas' && <Cuentas perfil={perfil} catalogo={catalogo} mostrarClaves={mostrarClaves} />}
       {pestana === 'temporada' && <Temporada catalogo={catalogo} />}
@@ -407,12 +408,14 @@ function FormCuenta({ catalogo, cerrar, creada }: { catalogo: Catalogo; cerrar: 
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const pideIglesia = rol === 'iglesia_general' || rol === 'iglesia_campamento';
+  const pideCampamento = rol === 'iglesia_campamento' || rol === 'director';
 
   // Sugiere el usuario con el patrón de siempre.
   useEffect(() => {
     const i = catalogo.iglesias.find(x => x.id === Number(iglesia)), c = catalogo.campamentos.find(x => x.id === Number(campamento));
     if (rol === 'iglesia_general' && i?.cuenta) setUsuario(`${i.cuenta}.general`);
     if (rol === 'iglesia_campamento' && i?.cuenta && c?.cuenta) setUsuario(`${i.cuenta}.${c.cuenta}`);
+    if (rol === 'director') setUsuario(c?.cuenta ? `director.${c.cuenta}` : 'director.todos');
   }, [rol, iglesia, campamento, catalogo]);
 
   async function crear(ev: FormEvent) {
@@ -423,7 +426,7 @@ function FormCuenta({ catalogo, cerrar, creada }: { catalogo: Catalogo; cerrar: 
     if (rol === 'iglesia_campamento' && !campamento) return setError('Elige el campamento.');
     setOcupado(true); setError('');
     try {
-      const [c] = await crearCuentas([{ usuario: u, rol, iglesia_id: pideIglesia ? Number(iglesia) : null, campamento_id: rol === 'iglesia_campamento' ? Number(campamento) : null }]);
+      const [c] = await crearCuentas([{ usuario: u, rol, iglesia_id: pideIglesia ? Number(iglesia) : null, campamento_id: pideCampamento && campamento ? Number(campamento) : null }]);
       creada(c);
     } catch (e) {
       const m = (e as { message?: string }).message ?? '';
@@ -447,19 +450,99 @@ function FormCuenta({ catalogo, cerrar, creada }: { catalogo: Catalogo; cerrar: 
               <option value="">Elige…</option>{catalogo.iglesias.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
             </select></div>
         )}
-        {rol === 'iglesia_campamento' && (
+        {pideCampamento && (
           <div className="campo"><label htmlFor="cuenta-campamento">Campamento</label>
             <select id="cuenta-campamento" value={campamento} onChange={e => setCampamento(e.target.value)}>
-              <option value="">Elige…</option>{catalogo.campamentos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              <option value="">{rol === 'director' ? 'Todos los campamentos' : 'Elige…'}</option>{catalogo.campamentos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select></div>
         )}
       </div>
+      {rol === 'director' && <p className="ayuda">El director consulta los campistas, líderes y Staff de su campamento (de todas las iglesias), sin poder editar nada.</p>}
       {error && <p className="resumen-errores" role="alert">{error}</p>}
       <div className="acciones">
         <button className="primario" disabled={ocupado}>{ocupado ? 'Creando…' : 'Crear cuenta'}</button>
         <button type="button" className="secundario" onClick={cerrar}>Cancelar</button>
       </div>
     </form>
+  );
+}
+
+// ───────────────────────── Inscripción y cupos ─────────────────────────
+
+/** Estado de la inscripción (Abierta/Cerrada) y cupo de cada campamento. Solo Admin Configuración. */
+function Inscripcion({ catalogo, recargar }: { catalogo: Catalogo; recargar: () => Promise<void> }) {
+  const [cupos, setCupos] = useState<Cupo[]>([]);
+  const [borradores, setBorradores] = useState<Record<number, string>>({});
+  const [ocupado, setOcupado] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  const [aviso, setAviso] = useState('');
+  const cargar = () => cargarCupos().then(setCupos).catch(() => setError('No se pudieron cargar los cupos.'));
+  useEffect(() => { cargar(); }, []);
+
+  async function guardar(c: Campamento, cambios: { inscripcion_abierta?: boolean; cupo?: number | null }, texto: string) {
+    setOcupado(c.id); setError(''); setAviso('');
+    const { error } = await supabase.from('campamentos').update(cambios).eq('id', c.id);
+    setOcupado(null);
+    if (error) return setError(mensajeError(error));
+    await recargar(); await cargar();
+    setBorradores(b => { const n = { ...b }; delete n[c.id]; return n; });
+    setAviso(texto);
+  }
+
+  function alternar(c: Campamento) {
+    const abrir = c.inscripcion_abierta === false;
+    if (!abrir && !window.confirm(`¿Cerrar la inscripción de ${c.nombre}? Las iglesias ya no podrán agregar ni modificar campistas o líderes en ese campamento.`)) return;
+    guardar(c, { inscripcion_abierta: abrir }, `La inscripción de ${c.nombre} quedó ${abrir ? 'abierta' : 'cerrada'}.`);
+  }
+
+  function guardarCupo(c: Campamento) {
+    const t = (borradores[c.id] ?? '').trim();
+    if (t && !/^\d{1,5}$/.test(t)) return setError('El cupo debe ser un número (o vacío para no tener límite).');
+    const cupo = t ? Number(t) : null;
+    guardar(c, { cupo }, cupo === null ? `${c.nombre} ya no tiene límite de cupo.` : `El cupo de ${c.nombre} es ahora ${cupo}.`);
+  }
+
+  return (
+    <div className="config-seccion">
+      <p className="ayuda">Con la inscripción <strong>cerrada</strong>, las iglesias ya no agregan ni modifican registros de ese campamento (la administración sí).
+        El <strong>cupo</strong> cuenta campistas y líderes (no Staff); al llegar al límite, lo que registre una iglesia queda en lista de espera.
+        Vacío = sin límite.</p>
+      {error && <p className="resumen-errores" role="alert">{error}</p>}
+      {aviso && <p className="exito" role="status">{aviso}</p>}
+      <div className="tabla-contenedor">
+        <table className="tabla inscripcion">
+          <thead><tr><th scope="col">Campamento</th><th scope="col" className="texto">Inscripción</th><th scope="col">Cupo</th>
+            <th scope="col">Ocupados</th><th scope="col">Disponibles</th><th scope="col">En espera</th></tr></thead>
+          <tbody>
+            {catalogo.campamentos.map(c => {
+              const k = cupos.find(x => x.campamento_id === c.id);
+              const cerrada = c.inscripcion_abierta === false;
+              const borrador = borradores[c.id];
+              const cambiado = borrador !== undefined && borrador.trim() !== (c.cupo?.toString() ?? '');
+              return (
+                <tr key={c.id} className={c.activo ? '' : 'inactivo'}>
+                  <th scope="row">{c.nombre}{!c.activo && <span className="marca">Inactivo</span>}</th>
+                  <td className="texto">
+                    <span className={'estado-inscripcion ' + (cerrada ? 'cerrada' : 'abierta')}>{cerrada ? 'Cerrada' : 'Abierta'}</span>
+                    <button className="enlace" disabled={ocupado === c.id} onClick={() => alternar(c)}>{cerrada ? 'Abrir' : 'Cerrar'}</button>
+                  </td>
+                  <td>{c.es_grupal ? <span className="ayuda">No aplica</span> : (
+                    <span className="cupo-editar">
+                      <input inputMode="numeric" maxLength={5} aria-label={`Cupo de ${c.nombre}`} placeholder="Sin límite"
+                        value={borrador ?? (c.cupo?.toString() ?? '')} onChange={e => setBorradores(b => ({ ...b, [c.id]: e.target.value.replace(/[^\d]/g, '') }))} />
+                      {cambiado && <button className="primario chico" disabled={ocupado === c.id} onClick={() => guardarCupo(c)}>Guardar</button>}
+                    </span>
+                  )}</td>
+                  <td>{c.es_grupal ? '—' : k?.ocupados ?? '…'}</td>
+                  <td className="fuerte">{c.es_grupal || k?.cupo == null ? '—' : k.disponibles}</td>
+                  <td>{c.es_grupal ? '—' : k?.en_espera ?? 0}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

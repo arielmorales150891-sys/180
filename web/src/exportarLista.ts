@@ -1,4 +1,5 @@
 import type { Catalogo, FilaLista } from './datos';
+import type { Estado } from './reglas';
 import type { Celda, Hoja } from './excel';
 
 // Lista de inscritos para Excel: una tabla sencilla, una fila por persona, con filas de título
@@ -12,9 +13,10 @@ export interface RegistroCompleto {
   padecimientos: boolean | null; padecimientos_detalle: string | null; alergias: boolean | null; alergias_detalle: string[] | null;
   emergencia1_nombre: string | null; emergencia1_telefono: string | null; emergencia2_nombre: string | null; emergencia2_telefono: string | null;
   autoriza_traslado: boolean | null; retiro1_nombre: string | null; retiro1_telefono: string | null;
-  retiro2_nombre: string | null; retiro2_telefono: string | null; estado: 'aprobado' | 'pendiente_revision';
+  retiro2_nombre: string | null; retiro2_telefono: string | null; estado: Estado;
 }
 
+const ESTADO: Record<Estado, string> = { aprobado: 'Aprobado', pendiente_revision: 'Edad en revisión', en_espera: 'Lista de espera', rechazado: 'No aceptado' };
 const TIPO = { campista: 'Campista', lider: 'Líder', staff: 'Staff' } as const;
 const ORDEN_TIPO = { campista: 0, lider: 1, staff: 2 } as const;
 
@@ -42,7 +44,7 @@ function fila(r: RegistroCompleto, lista?: FilaLista): Celda[] {
     (r.limites_actividades ?? []).join(', '),
     contacto(r.emergencia1_nombre, r.emergencia1_telefono), contacto(r.emergencia2_nombre, r.emergencia2_telefono),
     siNo(r.autoriza_traslado), contacto(r.retiro1_nombre, r.retiro1_telefono), contacto(r.retiro2_nombre, r.retiro2_telefono),
-    r.estado === 'pendiente_revision' ? 'Edad en revisión' : 'Aprobado', pendientes,
+    ESTADO[r.estado], pendientes,
   ];
 }
 

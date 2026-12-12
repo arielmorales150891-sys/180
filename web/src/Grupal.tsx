@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
-import { esAdmin, mensajeError, type Perfil } from './reglas';
+import { esAdmin, inscripcionCerrada, mensajeError, puedeEscribir, type Perfil } from './reglas';
 import type { Catalogo } from './datos';
 
 interface Guardado { id: string; iglesia_id: number; cantidad: number; actualizado_en: string }
@@ -63,11 +63,16 @@ export function Grupal({ perfil, catalogo }: { perfil: Perfil; catalogo: Catalog
     setGuardada(n); setMensaje('Cantidad guardada.'); recargar();
   }
 
-  const nombreCampamento = catalogo.campamentos.find(c => c.id === campamento)?.nombre ?? 'Obreros y pastores';
+  const campamentoElegido = catalogo.campamentos.find(c => c.id === campamento);
+  const nombreCampamento = campamentoElegido?.nombre ?? 'Obreros y pastores';
+  // Director: solo consulta. Iglesias: no modifican si la inscripción está cerrada.
+  const cerrada = inscripcionCerrada(perfil.rol, campamentoElegido);
+  const soloVer = !puedeEscribir(perfil.rol) || cerrada;
   const orden = [...(lista ?? [])].sort((a, b) => (catalogo.iglesias.find(i => i.id === a.iglesia_id)?.nombre ?? '').localeCompare(catalogo.iglesias.find(i => i.id === b.iglesia_id)?.nombre ?? '', 'es'));
   return (
     <>
-    <form ref={formulario} className="formulario tarjeta angosta" onSubmit={guardar}>
+    {cerrada && <p className="aviso-cerrado tarjeta angosta">🔒 La inscripción de {nombreCampamento} está cerrada. Ya no se pueden agregar ni modificar cantidades.</p>}
+    {!soloVer && <form ref={formulario} className="formulario tarjeta angosta" onSubmit={guardar}>
       <header className="encabezado-form"><div><p className="sello">Registro por cantidad</p><h2>{nombreCampamento}</h2></div><p className="costo">Costo <strong>₡0</strong></p></header>
       <p className="ayuda">Para este campamento no se registra a cada persona: solo la iglesia y cuántos asistirán.</p>
       {esAdmin(perfil.rol) ? (
@@ -90,7 +95,7 @@ export function Grupal({ perfil, catalogo }: { perfil: Perfil; catalogo: Catalog
       </div>
       {mensaje && <p className={mensaje === 'Cantidad guardada.' ? 'exito' : 'resumen-errores'} role="status">{mensaje}</p>}
       <div className="acciones"><button className="primario" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar cantidad'}</button></div>
-    </form>
+    </form>}
 
     <section className="tarjeta angosta registros-guardados" aria-labelledby="titulo-guardados">
       <h3 id="titulo-guardados">Registros guardados{lista ? ` (${lista.length})` : ''}</h3>
@@ -103,11 +108,11 @@ export function Grupal({ perfil, catalogo }: { perfil: Perfil; catalogo: Catalog
                 <strong>{catalogo.iglesias.find(i => i.id === g.iglesia_id)?.nombre}</strong>
                 <span className="ayuda">{g.cantidad} {g.cantidad === 1 ? 'persona' : 'personas'} · actualizado el {fecha(g.actualizado_en)}</span>
               </div>
-              <div className="guardado-acciones">
+              {!soloVer && <div className="guardado-acciones">
                 <button type="button" className="secundario chico" onClick={() => editar(g)}>Editar</button>
                 <button type="button" className="peligro chico sin-margen" onClick={() => eliminar(g)}
                   aria-label={`Eliminar el registro de ${catalogo.iglesias.find(i => i.id === g.iglesia_id)?.nombre}`}>Eliminar</button>
-              </div>
+              </div>}
             </li>
           ))}
         </ul>

@@ -28,8 +28,10 @@ describe('documentos', () => {
   });
 
   it('arma rutas que la base de datos acepta', () => {
-    for (const clase of ['permiso', 'cedula'] as const)
+    for (const clase of ['permiso', 'cedula', 'cedula2'] as const)
       for (const ext of ['jpg', 'pdf', 'docx', 'heic']) expect(rutaNueva(ID, clase, ext)).toMatch(RUTA_VALIDA);
+    // La segunda foto de cédula va en la misma carpeta y con el mismo prefijo que la primera.
+    expect(rutaNueva(ID, 'cedula2', 'jpg')).toMatch(new RegExp(`^${ID}/cedula-`));
     expect(rutaNueva(ID, 'permiso', 'pdf', 1)).not.toBe(rutaNueva(ID, 'permiso', 'pdf', 2));
   });
 

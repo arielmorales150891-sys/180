@@ -450,3 +450,65 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 .guardados li.actual { border-color: var(--rojo); }
 .guardado-datos { display: grid; }
 .guardado-acciones { display: flex; gap: .4rem; }
+
+/* ── Cupos, lista de espera e inscripción cerrada ── */
+:root { --espera: #e8f0fb; --espera-borde: #8fb0e0; --espera-tinta: #173a6b; --cerrada: #f3eeea; }
+.aviso-espera { background: var(--espera); border: 1px solid var(--espera-borde); color: var(--espera-tinta); border-radius: 10px; padding: .7rem .9rem; font-size: .92rem; }
+.aviso-espera.rechazado { background: var(--rojo-suave); border-color: #e9a59f; color: #6b1a13; }
+.aviso-cerrado { background: var(--cerrada); border: 1px solid #cfc5bd; border-radius: 10px; padding: .7rem .9rem; font-size: .92rem; }
+.con-accion { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between; }
+.acciones-aviso { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cupo-info { margin-top: .6rem; font-size: .9rem; color: var(--tenue); }
+.cupo-info.lleno { background: var(--espera); border: 1px solid var(--espera-borde); color: var(--espera-tinta); border-radius: 10px; padding: .6rem .8rem; }
+.marca.espera { background: var(--espera); color: var(--espera-tinta); font-weight: 650; }
+.marca.rechazado { background: var(--rojo-suave); color: #6b1a13; font-weight: 650; }
+.marca.cerrada { align-self: center; font-size: .85rem; padding: .35rem .8rem; }
+.registros li.en-espera button { background: var(--espera); border-color: var(--espera-borde); }
+.registros li.rechazado button { background: #fbf3f2; border-color: #e9c2be; }
+.registros .extracto { font-size: .86rem; color: var(--tinta); white-space: pre-line; }
+
+.detalle-campamentos { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.detalle-campamentos.uno { grid-template-columns: 1fr; }
+.detalle-campamentos li { display: grid; gap: .1rem; padding: .65rem .85rem; background: #fff; border: 1px solid var(--borde); border-radius: 10px; font-size: .86rem; }
+.detalle-campamentos.uno li { grid-template-columns: auto 1fr; column-gap: 1rem; align-items: center; }
+.detalle-campamentos.uno .detalle-nombre { grid-row: span 3; font-size: 1rem; }
+.detalle-campamentos li.lleno { border-color: var(--espera-borde); }
+.detalle-campamentos li.cerrada { background: var(--cerrada); }
+.detalle-nombre { font-size: .95rem; }
+.detalle-fechas, .detalle-cupo { color: var(--tenue); }
+.detalle-cupo strong { color: var(--tinta); }
+.estado-inscripcion { font-weight: 650; font-size: .82rem; }
+.estado-inscripcion.abierta { color: #1f6b30; }
+.estado-inscripcion.cerrada { color: #7a2a1f; }
+.tabla .estado-inscripcion { display: inline-block; min-width: 4.8rem; margin-right: .6rem; padding: .1rem .55rem; border-radius: 999px; text-align: center; }
+.tabla .estado-inscripcion.abierta { background: #e6f3e6; }
+.tabla .estado-inscripcion.cerrada { background: var(--rojo-suave); }
+.cupo-editar { display: inline-flex; gap: .4rem; align-items: center; justify-content: flex-end; }
+.cupo-editar input, .entrada-meta { width: 6.5rem; padding: .35rem .5rem; border: 1px solid var(--borde); border-radius: 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.entrada-meta.con-error { border-color: var(--error); background: var(--error-fondo); }
+.cupos-resumen { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.cupos-resumen li { display: grid; padding: .5rem .8rem; background: #fff; border: 1px solid var(--borde); border-radius: 10px; font-size: .85rem; }
+.cupos-resumen li > button { display: grid; text-align: left; text-decoration: none; color: inherit; font-weight: 400; }
+.cupos-resumen li span { color: var(--tenue); }
+.cupos-resumen li.lleno { border-color: var(--espera-borde); background: var(--espera); }
+.cupos-resumen li.elegido { border-color: var(--verde); box-shadow: inset 0 0 0 1px var(--verde); }
+.lista-advertencias.espera li.pendiente { background: var(--espera); border-color: var(--espera-borde); }
+.turno { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #fff; border: 1px solid var(--espera-borde); font-weight: 700; font-size: .85rem; color: var(--espera-tinta); }
+
+/* ── Metas ── */
+.resumen-meta { margin-left: auto; font-size: .92rem; }
+.tabla-metas td .entrada-meta { margin-left: auto; display: block; }
+.avance { display: inline-flex; align-items: center; gap: .5rem; min-width: 10rem; }
+.avance-barra { flex: 1; height: .55rem; border-radius: 999px; background: #eee9e5; overflow: hidden; min-width: 5rem; }
+.avance-barra span { display: block; height: 100%; border-radius: inherit; background: #c9c1ba; }
+.avance.bajo .avance-barra span { background: var(--rojo); }
+.avance.medio .avance-barra span { background: var(--naranja); }
+.avance.alto .avance-barra span { background: #e0b400; }
+.avance.logrado .avance-barra span { background: #2e8b47; }
+.avance.logrado strong { color: #1f6b30; }
+.avance.sin-meta { color: var(--tenue); font-size: .85rem; }
+
+/* ── Atendidos (Enfermería) ── */
+.grupo-atendidos { display: grid; gap: .6rem; }
+.grupo-atendidos h3 { margin: 0; font-size: 1.1rem; }
+.grupo-atendidos h4 { margin: .4rem 0 0; font-size: .95rem; color: var(--tenue); }

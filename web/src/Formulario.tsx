@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
 import { Campo, IconoEnfermeria, ListaEditable, Opciones, SI_NO, Texto } from './controles';
 import {
-  aFila, campamentosElegibles, camposVisibles, colones, costo, desdeFila, DUENOS_TELEFONO, edadEn, esAdmin, fechaISO, fechaReferencia, OTRA_PERSONA,
-  fichaVacia, fueraDeRango, mensajeError, puedeEscribir, tiposDisponibles, validar,
-  type Ficha, type Fila, type Perfil, type Tipo,
+  aFila, campamentosElegibles, camposVisibles, colones, costo, desdeFila, DUENOS_TELEFONO, edadEn, esAdmin, fechaISO, fechaReferencia, inscripcionCerrada,
+  OTRA_PERSONA, fichaVacia, fueraDeRango, mensajeError, puedeEscribir, tiposDisponibles, validar,
+  type Estado, type Ficha, type Fila, type Perfil, type Tipo,
 } from './reglas';
-import type { Catalogo } from './datos';
+import { cargarCupos, type Catalogo, type Cupo } from './datos';
 import { Documento, docVacio, type EstadoDoc } from './Adjunto';
-import { borrar, CLASES, mensajeSubida, subir, type Clase } from './documentos';
+import { borrar, CLASES, mensajeSubida, subir, type Clase, type Columna } from './documentos';
 import { compartirImagen, fichaPng } from './fichaImagen';
 import { NotasEnfermeria, notaVacia, type Nota } from './NotasEnfermeria';
 
@@ -16,11 +16,11 @@ const fechaLarga = (iso: string) => { const [a, m, d] = iso.split('-').map(Numbe
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const TIPOS: Record<Tipo, string> = { campista: 'Campista', lider: 'Líder', staff: 'Staff' };
 
-interface Guardado { id: string; codigo: string; estado: 'aprobado' | 'pendiente_revision'; avisoDocs?: string }
+interface Guardado { id: string; codigo: string; estado: Estado; avisoDocs?: string }
 type Docs = Record<Clase, EstadoDoc>;
-const docsVacios = (): Docs => ({ permiso: docVacio(), cedula: docVacio() });
-const DOCS: Clase[] = ['permiso', 'cedula'];
-interface Original { actualizado_en: string; creado_en: string; codigo: string; estado: Guardado['estado']; revisado_en: string | null }
+const docsVacios = (): Docs => ({ permiso: docVacio(), cedula: docVacio(), cedula2: docVacio() });
+const DOCS: Clase[] = ['permiso', 'cedula', 'cedula2'];
+interface Original { actualizado_en: string; creado_en: string; codigo: string; estado: Estado; revisado_en: string | null; campamento_id: number }
 
 export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   perfil: Perfil; catalogo: Catalogo; registroId?: string; alTerminar: () => void;
@@ -40,8 +40,14 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   const [docs, setDocs] = useState<Docs>(docsVacios);
   const [paso, setPaso] = useState('');
   const [nota, setNota] = useState<Nota>(notaVacia);
+  const [verSegunda, setSegundaCedula] = useState(false);
   const formulario = useRef<HTMLFormElement>(null);
-  const soloLectura = !puedeEscribir(perfil.rol);
+  const [cupos, setCupos] = useState<Cupo[]>([]);
+  useEffect(() => { cargarCupos().then(setCupos).catch(() => {}); }, []);
+  // Inscripción cerrada: las iglesias ya no modifican los registros de ese campamento.
+  const campamentoGuardado = catalogo.campamentos.find(c => c.id === original?.campamento_id);
+  const cerrado = inscripcionCerrada(perfil.rol, campamentoGuardado);
+  const soloLectura = !puedeEscribir(perfil.rol) || cerrado;
 
   useEffect(() => {
     if (!registroId) return;
@@ -49,8 +55,8 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       if (error || !data) setFalla('No se encontró el registro o no tienes acceso a él.');
       else {
         setFicha(desdeFila(data as Fila));
-        setOriginal({ actualizado_en: data.actualizado_en, creado_en: data.creado_en, codigo: data.codigo, estado: data.estado, revisado_en: data.revisado_en });
-        setDocs({ permiso: docVacio(data.permiso_path), cedula: docVacio(data.cedula_foto_path) });
+        setOriginal({ actualizado_en: data.actualizado_en, creado_en: data.creado_en, codigo: data.codigo, estado: data.estado, revisado_en: data.revisado_en, campamento_id: data.campamento_id });
+        setDocs({ permiso: docVacio(data.permiso_path), cedula: docVacio(data.cedula_foto_path), cedula2: docVacio(data.cedula_foto2_path) });
       }
       setCargando(false);
     });
@@ -68,6 +74,11 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   const precio = costo(catalogo.costos, ficha.campamento_id, ficha.tipo);
   const advertenciaEdad = fueraDeRango(edad, ficha.tipo, campamento);
   const campamentos = campamentosElegibles(perfil, catalogo.campamentos).filter(c => !c.es_grupal);
+  const cerradoElegido = !cerrado && inscripcionCerrada(perfil.rol, campamento);
+  const cupo = cupos.find(c => c.campamento_id === ficha.campamento_id);
+  // El cupo se revisa al entrar al campamento (registro nuevo o cambio de campamento); Staff no ocupa cupo.
+  const entraAlCampamento = !original || original.campamento_id !== ficha.campamento_id;
+  const cupoLleno = entraAlCampamento && ficha.tipo !== 'staff' && cupo?.disponibles === 0;
   const iglesiaFija = !esAdmin(perfil.rol);
   const anioActual = Number(referencia.slice(0, 4));
   const anios = Array.from({ length: 86 }, (_, i) => String(anioActual - 3 - i));
@@ -81,6 +92,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
     ev.preventDefault();
     setIntentado(true);
     setFalla('');
+    if (cerradoElegido) return setFalla(`La inscripción de ${campamento?.nombre} está cerrada. Ya no se pueden agregar registros.`);
     if (Object.keys(errores).length) {
       const primero = formulario.current?.querySelector('.con-error input, .con-error select, .con-error textarea') as HTMLElement | null;
       primero?.focus();
@@ -110,7 +122,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   /** Sube los documentos nuevos, enlaza las rutas al registro y borra los que se reemplazaron o quitaron.
    *  Devuelve un aviso si algo no se pudo hacer (el registro ya quedó guardado). */
   async function guardarDocumentos(id: string, actualizadoEn: string, avisar: (t: string) => void): Promise<string | undefined> {
-    const cambios: Partial<Record<'permiso_path' | 'cedula_foto_path', string | null>> = {};
+    const cambios: Partial<Record<Columna, string | null>> = {};
     const subidos: string[] = [], viejos: string[] = [], fallas: string[] = [];
     for (const clase of DOCS) {
       const d = docs[clase];
@@ -145,11 +157,12 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
     if (fallas.length) return `El registro se guardó, pero no se pudo subir: ${fallas.join('; ')}. Ábrelo de nuevo para intentarlo otra vez.`;
   }
 
-  /** Solo administración: acepta la advertencia de edad sin tocar los demás datos del formulario. */
-  async function aceptarEdad() {
+  /** Solo administración: acepta la advertencia de edad o decide sobre la lista de espera, sin tocar los demás datos. */
+  async function cambiarEstado(estado: Estado = 'aprobado') {
     if (!registroId || !original) return;
+    if (estado === 'rechazado' && !window.confirm('¿No aceptar a esta persona en el campamento? La iglesia lo verá como «No aceptado».')) return;
     setFalla('');
-    const { data, error } = await supabase.from('registros').update({ estado: 'aprobado' })
+    const { data, error } = await supabase.from('registros').update({ estado })
       .eq('id', registroId).eq('actualizado_en', original.actualizado_en).select('actualizado_en,estado,revisado_en');
     if (error) return setFalla(mensajeError(error));
     if (!data?.length) return setFalla('Otra persona modificó este registro mientras lo veías. Vuelve a abrirlo.');
@@ -173,11 +186,14 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       <h2>{ficha.nombre} {ficha.apellido} {ficha.segundo_apellido}</h2>
       <p className="codigo">ID de registro <strong>{guardado.codigo}</strong></p>
       {guardado.avisoDocs && <p className="resumen-errores" role="alert">{guardado.avisoDocs}</p>}
+      {guardado.estado === 'en_espera' && (
+        <p className="aviso-espera">⚠ El campamento llegó a su cupo. El registro quedó <strong>en lista de espera</strong>: la administración decidirá si entra.</p>
+      )}
       {guardado.estado === 'pendiente_revision' && (
         <p className="aviso-edad">La edad no corresponde al campamento elegido. El registro quedó <strong>pendiente de revisión</strong> hasta que la administración lo acepte.</p>
       )}
       <div className="acciones">
-        {!registroId && <button className="primario" onClick={() => { setGuardado(null); setIntentado(false); setDocs(docsVacios()); setFicha({ ...fichaVacia(perfil), iglesia_id: ficha.iglesia_id, campamento_id: ficha.campamento_id }); }}>Registrar otra persona</button>}
+        {!registroId && <button className="primario" onClick={() => { setGuardado(null); setIntentado(false); setDocs(docsVacios()); setSegundaCedula(false); setFicha({ ...fichaVacia(perfil), iglesia_id: ficha.iglesia_id, campamento_id: ficha.campamento_id }); }}>Registrar otra persona</button>}
         <button className="secundario" onClick={alTerminar}>Volver a la lista</button>
       </div>
     </section>
@@ -185,6 +201,8 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
 
   const nombreIglesia = catalogo.iglesias.find(i => i.id === ficha.iglesia_id)?.nombre;
   const esEnfermeria = perfil.rol === 'enfermeria';
+  const sinCosto = esEnfermeria || perfil.rol === 'director';
+  const admin = esAdmin(perfil.rol);
 
   async function exportarFicha() {
     const siNo = (v: boolean | null, detalle = '') => v === null ? '' : v ? detalle || 'Sí' : 'No';
@@ -216,6 +234,8 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
     } catch { setFalla('No se pudo crear la imagen de la ficha.'); }
   }
   const cantidadErrores = Object.keys(errores).length;
+  // El 2.º archivo de la cédula aparece cuando ya hay uno, o si se pidió agregarlo.
+  const segundaCedula = verSegunda || !!docs.cedula2.actual || !!docs.cedula2.nuevo;
 
   return (
     <form ref={formulario} className="formulario" onSubmit={guardar} noValidate>
@@ -227,13 +247,32 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
             {esEnfermeria && registroId && <button type="button" className="primario naranja chico" onClick={exportarFicha}>Exportar imagen</button>}
           </div>
         </div>
-        {precio !== null && !esEnfermeria && <p className="costo">Costo <strong>{colones(precio)}</strong></p>}
+        {precio !== null && !sinCosto && <p className="costo">Costo <strong>{colones(precio)}</strong></p>}
       </header>
+      {cerrado && (
+        <p className="aviso-cerrado">🔒 La inscripción de <strong>{campamentoGuardado?.nombre}</strong> está cerrada. El registro se puede ver, pero ya no se puede modificar.</p>
+      )}
+      {original?.estado === 'en_espera' && (
+        <div className="aviso-espera con-accion">
+          <p>⏳ Este registro está <strong>en lista de espera</strong>: el campamento llegó a su cupo.
+            {admin ? ' Decide si entra al campamento.' : ' La administración decidirá si entra.'}</p>
+          {admin && <div className="acciones-aviso">
+            <button type="button" className="primario chico" onClick={() => cambiarEstado('aprobado')}>Aceptar en el campamento</button>
+            <button type="button" className="secundario chico" onClick={() => cambiarEstado('rechazado')}>No aceptar</button>
+          </div>}
+        </div>
+      )}
+      {original?.estado === 'rechazado' && (
+        <div className="aviso-espera rechazado con-accion">
+          <p>✕ La administración <strong>no aceptó</strong> este registro en el campamento.</p>
+          {admin && <button type="button" className="secundario chico" onClick={() => cambiarEstado('aprobado')}>Aceptar en el campamento</button>}
+        </div>
+      )}
       {original?.estado === 'pendiente_revision' && (
         <div className="aviso-edad con-accion">
           <p>⚠ Este registro está <strong>pendiente de revisión</strong>: la edad no corresponde al campamento.
             {!esAdmin(perfil.rol) && ' Solo la administración puede aceptarlo.'}</p>
-          {esAdmin(perfil.rol) && <button type="button" className="primario chico" onClick={aceptarEdad}>Aceptar edad</button>}
+          {esAdmin(perfil.rol) && <button type="button" className="primario chico" onClick={() => cambiarEstado('aprobado')}>Aceptar edad</button>}
         </div>
       )}
       {original?.estado === 'aprobado' && original.revisado_en && advertenciaEdad && (
@@ -259,11 +298,21 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
             <Campo id="campamento_id" etiqueta="Campamento" error={e.campamento_id}>
               <select id="campamento_id" value={ficha.campamento_id ?? ''} onChange={ev => cambiar('campamento_id')(ev.target.value ? Number(ev.target.value) : null)}>
                 <option value="">Elige…</option>
-                {campamentos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                {campamentos.map(c => <option key={c.id} value={c.id} disabled={inscripcionCerrada(perfil.rol, c) && c.id !== original?.campamento_id}>
+                  {c.nombre}{inscripcionCerrada(perfil.rol, c) ? ' (inscripción cerrada)' : ''}</option>)}
               </select>
             </Campo>
           )}
         </div>
+        {cerradoElegido && <p className="aviso-cerrado">🔒 La inscripción de {campamento?.nombre} está cerrada. Ya no se pueden agregar registros.</p>}
+        {!soloLectura && !cerradoElegido && cupo?.cupo != null && (
+          <p className={'cupo-info' + (cupoLleno ? ' lleno' : '')} role="status">
+            {cupoLleno
+              ? admin ? <>⚠ <strong>Cupo lleno</strong> en {campamento?.nombre} ({cupo.cupo}). La administración puede registrar igual.</>
+                : <>⚠ <strong>Cupo lleno</strong> en {campamento?.nombre}. Si guardas, el registro quedará <strong>en lista de espera</strong> hasta que la administración decida.</>
+              : <>Cupo disponible en {campamento?.nombre}: <strong>{cupo.disponibles}</strong> de {cupo.cupo}.</>}
+          </p>
+        )}
         <Opciones id="tipo" etiqueta="Tipo de registro" valor={ficha.tipo} cambiar={cambiar('tipo')} error={e.tipo}
           opciones={(ficha.tipo === 'staff' && !tipos.includes('staff') ? [...tipos, 'staff' as Tipo] : tipos).map(t => ({ valor: t, texto: TIPOS[t] }))} />
       </fieldset>
@@ -380,16 +429,20 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
         )}
       </fieldset>
 
-      {(ficha.tipo === 'campista' || docs.permiso.actual || docs.cedula.actual) && (
+      {(ficha.tipo === 'campista' || docs.permiso.actual || docs.cedula.actual || docs.cedula2.actual) && (
         <section className="seccion documentos" aria-labelledby="titulo-documentos">
           <h3 className="leyenda" id="titulo-documentos">Documentos</h3>
           {ficha.tipo === 'campista' && !soloLectura && (
             <p className="ayuda">Puedes guardar sin ellos, pero el registro quedará marcado hasta que se adjunten. Se guardan en un espacio privado.</p>
           )}
           <div className="rejilla">
-            {DOCS.map(c => <Documento key={c} clase={c} estado={docs[c]} soloLectura={soloLectura} advertir={ficha.tipo === 'campista'}
-              cambiar={d => setDocs(ds => ({ ...ds, [c]: d }))} />)}
+            {DOCS.filter(c => c !== 'cedula2' || segundaCedula).map(c => <Documento key={c} clase={c} estado={docs[c]} soloLectura={soloLectura}
+              advertir={ficha.tipo === 'campista' && !CLASES[c].opcional} cambiar={d => setDocs(ds => ({ ...ds, [c]: d }))} />)}
           </div>
+          {!soloLectura && !segundaCedula && (docs.cedula.actual || docs.cedula.nuevo) && (
+            <button type="button" className="enlace" onClick={() => setSegundaCedula(true)}>+ Agregar otro archivo de la cédula (por ejemplo, el reverso)</button>
+          )}
+          <p className="ayuda">Foto de cédula: hasta 2 archivos (foto, PDF o Word).</p>
         </section>
       )}
 
@@ -398,7 +451,8 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       )}
       {falla && <p className="resumen-errores" role="alert">{falla}</p>}
       <div className="acciones barra">
-        {!soloLectura && <button className="primario" type="submit" disabled={guardando}>{guardando ? paso || 'Guardando…' : registroId ? 'Guardar cambios' : 'Guardar registro'}</button>}
+        {!soloLectura && <button className="primario" type="submit" disabled={guardando || cerradoElegido}>
+          {guardando ? paso || 'Guardando…' : registroId ? 'Guardar cambios' : cupoLleno && !admin ? 'Guardar en lista de espera' : 'Guardar registro'}</button>}
         <button className="secundario" type="button" onClick={alTerminar}>{soloLectura ? 'Volver' : 'Cancelar'}</button>
         {registroId && !soloLectura && <button className="peligro" type="button" onClick={eliminar}>Eliminar</button>}
       </div>
