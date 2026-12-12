@@ -79,6 +79,11 @@ export function Login() {
         <div className="heroe-lienzo">
           <h1 className="solo-lectores">Campamentos 180 · Sígueme (Lucas 5:27-28)</h1>
           <p className="heroe-lema">Dale un giro a tu vida.</p>
+          <div className="heroe-registro">
+            <p className="heroe-ceja"><span className="linea" />Campamentos 180</p>
+            <h2>Registro de <em>campistas.</em></h2>
+            <p className="heroe-detalle">Inscripción de campistas y líderes por campamento.</p>
+          </div>
           {/* Enlaces colocados sobre los íconos que trae el arte de la temporada. */}
           <nav className="redes" aria-label="Redes sociales">
             <a className="red red-instagram" href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="Instagram @180gradoscr" title="Instagram @180gradoscr" />
