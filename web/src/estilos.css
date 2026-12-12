@@ -310,8 +310,8 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 
 /* Pantallas verticales (celular): versión del arte con el 180 arriba y «Sígueme» abajo. */
 @media (max-aspect-ratio: 4 / 5) {
-  .heroe { height: min(100svh, 189.6vw); min-height: 0; --arte: url('/sigueme-movil-v2.jpg'); --proporcion: 960 / 1820; }
-  .heroe-lienzo { width: min(100cqw, 100cqh * 960 / 1820); } /* vertical: siempre completa, el texto de abajo no se recorta */
+  .heroe { height: 189.6vw; min-height: 0; --arte: url('/sigueme-movil-v2.jpg'); --proporcion: 960 / 1820; }
+  .heroe-lienzo { width: 100cqw; } /* vertical: siempre completa, el texto de abajo no se recorta */
   .heroe-lema { right: auto; left: 9%; top: 90.4%; font-size: 4.4cqw; }
   .heroe-lienzo::before { background: linear-gradient(180deg, rgba(8, 10, 12, .55), rgba(8, 10, 12, .15) 42%, transparent 55%); }
   .heroe-registro { left: 9%; width: 82%; top: 17%; transform: none; gap: 2.4cqw; }
