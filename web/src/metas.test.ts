@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { avance, clave, leerMeta, nivel, porcentaje, sumarAvance } from './metas';
-import { enCampamento, esConsulta, inscripcionCerrada, puedeEscribir, type Campamento } from './reglas';
+import { enCampamento, esConsulta, inscripcionCerrada, porFecha, puedeEscribir, type Campamento } from './reglas';
+import { agruparPorIglesia, posiciones } from './resumen';
 
 describe('metas de campistas', () => {
   it('calcula el porcentaje de alcance', () => {
@@ -61,5 +62,21 @@ describe('roles de consulta, inscripción cerrada y lista de espera', () => {
     expect(enCampamento('pendiente_revision')).toBe(true);
     expect(enCampamento('en_espera')).toBe(false);
     expect(enCampamento('rechazado')).toBe(false);
+  });
+});
+
+describe('orden de campamentos por fecha', () => {
+  const base = { edad_min: 0, edad_max: 99, tipos_permitidos: [], activo: true, fecha_fin: null } as const;
+  const camp = (id: number, nombre: string, fecha: string | null, orden: number, es_grupal = false) =>
+    ({ ...base, id, nombre, fecha_inicio: fecha, orden, es_grupal, tipos_permitidos: [] }) as unknown as Campamento;
+  it('ordena por fecha de inicio y deja sin fecha y Obreros al final', () => {
+    const lista = [camp(1, '6-8', '2027-01-18', 1), camp(2, '17-19', '2027-01-08', 6), camp(3, 'Obreros', '2027-01-01', 8, true),
+      camp(4, 'Sin fecha', null, 2), camp(5, '13-14', '2027-01-11', 4)];
+    expect([...lista].sort(porFecha).map(c => c.nombre)).toEqual(['17-19', '13-14', '6-8', 'Sin fecha', 'Obreros']);
+  });
+  it('agruparPorIglesia sigue la posición del catálogo', () => {
+    const filas = [{ iglesia_id: 1, iglesia: 'A', campamento_id: 1, orden: 1, n: 1 }, { iglesia_id: 1, iglesia: 'A', campamento_id: 2, orden: 6, n: 2 }];
+    const { grupos } = agruparPorIglesia(filas, ['n'], posiciones([{ id: 2 }, { id: 1 }]));
+    expect(grupos[0].filas.map(f => f.campamento_id)).toEqual([2, 1]);
   });
 });

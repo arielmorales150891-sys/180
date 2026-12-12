@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { Catalogo } from './datos';
 import { colones } from './reglas';
-import { agruparPorIglesia, cargarAsistencia, COLUMNAS_ASISTENCIA, type FilaAsistencia } from './resumen';
+import { agruparPorIglesia, posiciones, cargarAsistencia, COLUMNAS_ASISTENCIA, type FilaAsistencia } from './resumen';
 import { descargarXlsx, type Celda } from './excel';
 
 const ENCABEZADOS: Record<(typeof COLUMNAS_ASISTENCIA)[number], string> = {
@@ -19,7 +19,7 @@ export function Asistencia({ catalogo, iglesiaId, ir }: { catalogo: Catalogo; ig
 
   const visibles = useMemo(() => (filas ?? []).filter(f =>
     (iglesiaId === null || f.iglesia_id === iglesiaId) && (campamento === 'todos' || f.campamento_id === campamento)), [filas, iglesiaId, campamento]);
-  const { grupos, total } = useMemo(() => agruparPorIglesia(visibles, COLUMNAS_ASISTENCIA), [visibles]);
+  const { grupos, total } = useMemo(() => agruparPorIglesia(visibles, COLUMNAS_ASISTENCIA, posiciones(catalogo.campamentos)), [visibles, catalogo]);
   // La columna de Obreros y pastores solo aparece si hay alguno registrado.
   const columnas = COLUMNAS_ASISTENCIA.filter(c => c !== 'cantidad_grupal' || total.cantidad_grupal > 0);
   const iglesia = catalogo.iglesias.find(i => i.id === iglesiaId);

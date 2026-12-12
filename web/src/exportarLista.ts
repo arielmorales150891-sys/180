@@ -57,7 +57,8 @@ export function hojaInscritos(registros: RegistroCompleto[], catalogo: Catalogo,
   const campamento = new Map(catalogo.campamentos.map(c => [c.id, c]));
   const deLista = new Map(lista.map(f => [f.id, f]));
   const nombreIglesia = (id: number) => iglesia.get(id) ?? `Iglesia ${id}`;
-  const ordenCamp = (id: number) => campamento.get(id)?.orden ?? 9999;
+  const posicion = new Map(catalogo.campamentos.map((c, i) => [c.id, i]));
+  const ordenCamp = (id: number) => posicion.get(id) ?? 9999;
   const ordenados = [...registros].sort((a, b) =>
     (porIglesia ? nombreIglesia(a.iglesia_id).localeCompare(nombreIglesia(b.iglesia_id), 'es') : 0)
     || ordenCamp(a.campamento_id) - ordenCamp(b.campamento_id) || a.campamento_id - b.campamento_id

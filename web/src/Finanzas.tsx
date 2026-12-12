@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { Catalogo } from './datos';
 import { colones } from './reglas';
-import { agruparPorIglesia, cargarFinanzas, COLUMNAS_FINANZAS, fechaCorta, type FilaFinanzas, type Pago } from './resumen';
+import { agruparPorIglesia, posiciones, cargarFinanzas, COLUMNAS_FINANZAS, fechaCorta, type FilaFinanzas, type Pago } from './resumen';
 import { descargarXlsx, type Celda } from './excel';
 import { FormPago, ListaPagos } from './Pagos';
 
@@ -24,7 +24,7 @@ export function Finanzas({ catalogo, iglesiaId, ampliada, ir }: {
   useEffect(() => { recargar(); }, []);
 
   const filas = useMemo(() => (datos?.filas ?? []).filter(f => iglesiaId === null || f.iglesia_id === iglesiaId), [datos, iglesiaId]);
-  const { grupos, total } = useMemo(() => agruparPorIglesia(filas, COLUMNAS_FINANZAS), [filas]);
+  const { grupos, total } = useMemo(() => agruparPorIglesia(filas, COLUMNAS_FINANZAS, posiciones(catalogo.campamentos)), [filas, catalogo]);
   const pagos = (datos?.pagos ?? []).filter(p => iglesiaId === null || p.iglesia_id === iglesiaId);
   const iglesia = catalogo.iglesias.find(i => i.id === iglesiaId);
   const celda = (c: string, n: number) => <td key={c} className={c === 'saldo' ? claseSaldo(n) : c === 'total_general' ? 'fuerte' : ''}>{MONEDA.has(c) ? colones(n) : n}</td>;
