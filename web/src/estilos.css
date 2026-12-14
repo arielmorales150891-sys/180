@@ -299,6 +299,16 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
 .heroe-ceja .linea { width: 3cqw; height: 3px; background: var(--rojo); }
 .heroe-registro h2 { margin: 0; font-size: 6.6cqw; font-weight: 800; letter-spacing: -.055em; line-height: .96; color: #fff; text-shadow: 0 4px 24px rgba(0, 0, 0, .55); }
 .heroe-registro h2 em { display: block; color: #ff4a36; font-style: italic; font-weight: 900; }
+.permisos { display: flex; flex-wrap: wrap; gap: .9cqw; margin-top: .6cqw; }
+.permiso {
+  display: inline-flex; align-items: center; gap: .8cqw; padding: .75cqw 1.5cqw .75cqw 1.1cqw; border-radius: 999px; color: #fff; text-decoration: none;
+  background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .38); box-shadow: 0 6px 22px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .35);
+  -webkit-backdrop-filter: blur(12px) saturate(140%); backdrop-filter: blur(12px) saturate(140%); transition: background .2s, transform .2s;
+}
+.permiso:hover, .permiso:focus-visible { background: rgba(255, 255, 255, .26); transform: translateY(-1px); }
+.permiso .icono { width: 1.9cqw; height: 1.9cqw; flex: none; padding: .45cqw; border-radius: 50%; background: var(--rojo); stroke: #fff; box-sizing: content-box; }
+.permiso span { display: grid; line-height: 1.15; font-size: 1.2cqw; font-weight: 700; }
+.permiso small { font-size: .78cqw; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
 .heroe-detalle { margin: 0; max-width: 24ch; font-size: 1.65cqw; line-height: 1.4; font-weight: 500; color: #f1eeeb; text-shadow: 0 2px 12px rgba(0, 0, 0, .65); }
 .redes { position: absolute; inset: 0; pointer-events: none; }
 .red { position: absolute; pointer-events: auto; border-radius: 26%; transition: transform .18s ease, box-shadow .18s ease; }
@@ -319,6 +329,11 @@ body { font-feature-settings: 'ss01'; -webkit-font-smoothing: antialiased; }
   .heroe-ceja .linea { width: 7cqw; }
   .heroe-registro h2 { font-size: 12.4cqw; }
   .heroe-detalle { font-size: 4.4cqw; max-width: 26ch; }
+  .permisos { flex-wrap: nowrap; gap: 2cqw; margin-top: 1.4cqw; }
+  .permiso { flex: 1; gap: 1.6cqw; padding: 1.8cqw 1.6cqw 1.8cqw 1.6cqw; white-space: nowrap; }
+  .permiso .icono { width: 4cqw; height: 4cqw; padding: 1cqw; }
+  .permiso span { font-size: 2.95cqw; }
+  .permiso small { font-size: 2cqw; }
   .red-instagram { left: 60.4%; top: 81.6%; width: 8.2%; }
   .red-facebook { left: 69.6%; top: 81.4%; width: 9.2%; }
 }
