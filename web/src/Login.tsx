@@ -12,6 +12,10 @@ const Ojo = ({ abierto }: { abierto: boolean }) => (
   </svg>
 );
 
+const Descarga = () => (
+  <svg className="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" /></svg>
+);
+
 /** Portada: presentación de los campamentos y acceso para iglesias y administración. */
 export function Login() {
   const [usuario, setUsuario] = useState('');
@@ -83,6 +87,12 @@ export function Login() {
             <p className="heroe-ceja"><span className="linea" />Campamentos 180</p>
             <h2>Registro de <em>campistas.</em></h2>
             <p className="heroe-detalle">Inscripción de campistas y líderes por campamento.</p>
+            <div className="permisos" role="group" aria-label="Descargar el permiso para firmar">
+              <a className="permiso" href="permisos/autorizacion-menores-de-edad.pdf" download="Autorizacion menores de edad - Campamentos 180.pdf">
+                <Descarga /><span><small>Permiso</small>Menores de edad</span></a>
+              <a className="permiso" href="permisos/autorizacion-mayores-de-edad.pdf" download="Autorizacion mayores de edad - Campamentos 180.pdf">
+                <Descarga /><span><small>Permiso</small>Mayores de edad</span></a>
+            </div>
           </div>
           {/* Enlaces colocados sobre los íconos que trae el arte de la temporada. */}
           <nav className="redes" aria-label="Redes sociales">
