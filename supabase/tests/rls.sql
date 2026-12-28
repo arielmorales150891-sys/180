@@ -98,7 +98,11 @@ select pg_temp.ok((select telefono = '88881234' and edad = 7 and estado = 'aprob
 -- Teléfono de menores: hay que indicar de quién es.
 select pg_temp.falla(pg_temp.ficha('10000000-0000-4000-8000-0000000000f1', 'Alajuela', '6-8 años', 'campista', 7, '{"telefono_de": "null"}'), 'menor sin indicar de quién es el teléfono');
 select pg_temp.ok(pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-0000000000f2', 'Alajuela', '20-25 años', 'campista', 22, '{"telefono_de": "null"}')) = 1, 'mayor de edad no necesita indicar de quién es el teléfono');
-delete from public.registros where id = '10000000-0000-4000-8000-0000000000f2';
+-- Encargado legal: solo se exige a menores; la cédula, a todos los campistas.
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('10000000-0000-4000-8000-0000000000f3', 'Alajuela', '20-25 años', 'campista', 22, '{"encargado_nombre": "null"}')) = 1, 'mayor de edad no necesita nombre del encargado');
+select pg_temp.falla(pg_temp.ficha('10000000-0000-4000-8000-0000000000f4', 'Alajuela', '20-25 años', 'campista', 22, '{"cedula": "null"}'), 'mayor de edad sí necesita su cédula');
+select pg_temp.falla(pg_temp.ficha('10000000-0000-4000-8000-0000000000f5', 'Alajuela', '6-8 años', 'campista', 7, '{"encargado_nombre": "null"}'), 'menor sin nombre del encargado');
+delete from public.registros where id in ('10000000-0000-4000-8000-0000000000f2', '10000000-0000-4000-8000-0000000000f3');
 
 -- ── Iglesia general (Alajuela) ──
 select pg_temp.como('00000000-0000-4000-8000-000000000001');

@@ -211,7 +211,9 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       : ficha.telefono_de === 'Propio' ? (ficha.tipo === 'campista' ? 'Del campista' : 'Propio') : ficha.telefono_de;
     const nombre = [ficha.nombre, ficha.apellido, ficha.segundo_apellido].filter(Boolean).join(' ');
     const genero = ficha.genero === 'hombre' ? 'Hombre' : ficha.genero === 'mujer' ? 'Mujer' : '';
-    const filasEncargado: [string, string][] = ver.encargado ? [['Encargado legal', ficha.encargado_nombre], ['Cédula', ficha.cedula]] : [];
+    const filasEncargado: [string, string][] = [
+      ...(ver.encargado || ficha.encargado_nombre.trim() ? [['Encargado legal', ficha.encargado_nombre] as [string, string]] : []),
+      ...(ver.cedula ? [['Cédula', ficha.cedula] as [string, string]] : [])];
     try {
       const blob = await fichaPng({
         nombre, codigo: original?.codigo ?? '', tipo: ficha.tipo ? TIPOS[ficha.tipo] : '', campamento: campamento?.nombre ?? '', iglesia: nombreIglesia ?? '',
@@ -368,14 +370,16 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
         )}
       </fieldset>
 
-      {ver.encargado && (
+      {ver.cedula && (
         <fieldset className="seccion" disabled={soloLectura}>
-          <legend>Padre, madre o encargado legal</legend>
+          <legend>{ver.encargado ? 'Padre, madre o encargado legal' : 'Identificación'}</legend>
           <div className="rejilla">
-            <Campo id="encargado_nombre" etiqueta="Nombre completo" error={e.encargado_nombre}>
-              <Texto id="encargado_nombre" valor={ficha.encargado_nombre} cambiar={cambiar('encargado_nombre')} error={e.encargado_nombre} maxLength={120} autoComplete="off" />
-            </Campo>
-            <Campo id="cedula" etiqueta={ver.cedulaDelEncargado ? 'Cédula del encargado legal' : 'Cédula'} error={e.cedula}
+            {ver.encargado && (
+              <Campo id="encargado_nombre" etiqueta="Nombre completo" error={e.encargado_nombre}>
+                <Texto id="encargado_nombre" valor={ficha.encargado_nombre} cambiar={cambiar('encargado_nombre')} error={e.encargado_nombre} maxLength={120} autoComplete="off" />
+              </Campo>
+            )}
+            <Campo id="cedula" etiqueta={ver.cedulaDelEncargado ? 'Cédula del encargado legal' : 'Cédula del campista'} error={e.cedula}
               ayuda={ver.cedulaDelEncargado ? 'Al ser menor de edad, va la cédula del padre, madre o encargado.' : undefined}>
               <Texto id="cedula" valor={ficha.cedula} cambiar={cambiar('cedula')} error={e.cedula} maxLength={25} autoComplete="off" placeholder="1-2345-6789" />
             </Campo>

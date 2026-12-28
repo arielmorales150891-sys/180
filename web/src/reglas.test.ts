@@ -46,10 +46,10 @@ describe('fecha y edad', () => {
 
 describe('campos condicionales', () => {
   it('encargado y cédula solo para campistas; retiro solo para campistas menores', () => {
-    expect(camposVisibles('campista', 7)).toEqual({ encargado: true, retiro: true, cedulaDelEncargado: true, telefonoDe: true });
-    expect(camposVisibles('campista', 22)).toEqual({ encargado: true, retiro: false, cedulaDelEncargado: false, telefonoDe: false });
-    expect(camposVisibles('lider', 30)).toEqual({ encargado: false, retiro: false, cedulaDelEncargado: false, telefonoDe: false });
-    expect(camposVisibles('staff', 16)).toEqual({ encargado: false, retiro: false, cedulaDelEncargado: false, telefonoDe: true });
+    expect(camposVisibles('campista', 7)).toEqual({ cedula: true, encargado: true, retiro: true, cedulaDelEncargado: true, telefonoDe: true });
+    expect(camposVisibles('campista', 22)).toEqual({ cedula: true, encargado: false, retiro: false, cedulaDelEncargado: false, telefonoDe: false });
+    expect(camposVisibles('lider', 30)).toEqual({ cedula: false, encargado: false, retiro: false, cedulaDelEncargado: false, telefonoDe: false });
+    expect(camposVisibles('staff', 16)).toEqual({ cedula: false, encargado: false, retiro: false, cedulaDelEncargado: false, telefonoDe: true });
     expect(camposVisibles('campista', null).telefonoDe).toBe(true);
     expect(camposVisibles('lider', null).telefonoDe).toBe(false);
   });
@@ -100,6 +100,15 @@ describe('validación', () => {
   it('adulto no requiere contacto de retiro; líder no requiere encargado ni cédula', () => {
     expect(validar(fichaValida({ anio: '2004', campamento_id: 7, retiro1_nombre: '', retiro1_telefono: '' }), C2025, '2027-01-10')).toEqual({});
     expect(validar(fichaValida({ tipo: 'lider', anio: '1990', encargado_nombre: '', cedula: '', retiro1_nombre: '' }), C68, '2027-01-10')).toEqual({});
+  });
+  it('mayor de edad: no se pide el nombre del encargado, pero sí su propia cédula', () => {
+    // Nació el 14 de marzo de 2007: al 8 de enero de 2027 tiene 19 años.
+    const adulto = fichaValida({ dia: '14', mes: '3', anio: '2007', campamento_id: 7, encargado_nombre: '', retiro1_nombre: '', retiro1_telefono: '' });
+    expect(validar(adulto, C2025, '2027-01-08')).toEqual({});
+    expect(Object.keys(validar({ ...adulto, cedula: '' }, C2025, '2027-01-08'))).toEqual(['cedula']);
+    // Con 17 años sí se pide.
+    expect(Object.keys(validar(fichaValida({ dia: '14', mes: '3', anio: '2009', encargado_nombre: '', retiro1_nombre: '', retiro1_telefono: '' }), C2025, '2027-01-08')))
+      .toContain('encargado_nombre');
   });
   it('detalles condicionales de salud', () => {
     expect(validar(fichaValida({ padecimientos: true }), C68, '2027-01-10')).toHaveProperty('padecimientos_detalle');
