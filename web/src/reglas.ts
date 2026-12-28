@@ -92,7 +92,8 @@ export function camposVisibles(tipo: Tipo | null, edad: number | null) {
   const menor = campista && (edad === null || edad < 18);
   // De quién es el teléfono: cualquier menor de edad (o un campista sin fecha todavía).
   const telefonoDe = edad !== null ? edad < 18 : campista;
-  return { encargado: campista, retiro: menor, cedulaDelEncargado: menor, telefonoDe };
+  // Campistas: siempre la cédula; el nombre del padre, madre o encargado solo para menores.
+  return { cedula: campista, encargado: menor, retiro: menor, cedulaDelEncargado: menor, telefonoDe };
 }
 
 /** Opciones para «¿De quién es este teléfono?» (menores de edad). */
@@ -166,8 +167,8 @@ export function validar(f: Ficha, c: Campamento | undefined, referencia: string)
   else if (edad > 120) e.fecha = 'Revisa el año de nacimiento.';
 
   const ver = camposVisibles(f.tipo, edad);
-  if (ver.encargado) {
-    requerido('encargado_nombre', 'el nombre del padre, madre o encargado legal');
+  if (ver.encargado) requerido('encargado_nombre', 'el nombre del padre, madre o encargado legal');
+  if (ver.cedula) {
     if (!cedulaOk(f.cedula)) e.cedula = f.cedula.trim() ? 'La cédula solo puede tener números, letras y guiones (5 a 25).' : 'Falta la cédula.';
   }
   if (f.padecimientos === null) e.padecimientos = 'Indica si tiene padecimientos.';
@@ -208,8 +209,9 @@ export function aFila(f: Ficha, edad: number | null) {
     telefono: soloTelefono(f.telefono), genero: f.genero!,
     telefono_de: ver.telefonoDe ? (f.telefono_de === OTRA_PERSONA ? limpiar(f.telefono_de_otro) : f.telefono_de) || null : null,
     fecha_nacimiento: fechaISO(f.dia, f.mes, f.anio)!,
-    encargado_nombre: ver.encargado ? o(f.encargado_nombre) : null,
-    cedula: ver.encargado ? f.cedula.replace(/\s/g, '').toUpperCase() : null,
+    // Mayores de edad: no se pide, pero se conserva el que ya tuviera guardado.
+    encargado_nombre: ver.cedula ? o(f.encargado_nombre) : null,
+    cedula: ver.cedula ? f.cedula.replace(/\s/g, '').toUpperCase() : null,
     limites_actividades: f.limites_actividades,
     padecimientos: f.padecimientos!, padecimientos_detalle: f.padecimientos ? o(f.padecimientos_detalle) : null,
     alergias: f.alergias!, alergias_detalle: f.alergias ? f.alergias_detalle : [],
@@ -259,7 +261,7 @@ export function agregarItem(lista: string[], texto: string): string[] {
 
 // ── Mensajes de error de la base de datos ──
 const RESTRICCIONES: Record<string, string> = {
-  campista_encargado: 'Falta el nombre del encargado legal o la cédula.',
+  campista_encargado: 'Falta la cédula o, para menores de edad, el nombre del encargado legal.',
   menor_retiro: 'Para menores de edad falta el contacto de retiro.',
   menor_telefono_de: 'Para menores de edad indica de quién es el teléfono.',
   retiro2_completo: 'El segundo contacto de retiro necesita nombre y teléfono.',
