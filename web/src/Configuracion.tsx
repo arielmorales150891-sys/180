@@ -504,7 +504,7 @@ function Inscripcion({ catalogo, recargar }: { catalogo: Catalogo; recargar: () 
 
   return (
     <div className="config-seccion">
-      <p className="ayuda">Con la inscripción <strong>cerrada</strong>, las iglesias ya no agregan ni modifican registros de ese campamento (la administración sí).
+      <p className="ayuda">Con la inscripción <strong>cerrada</strong>, las iglesias ya no agregan ni eliminan registros de ese campamento, pero pueden corregir los datos de los que ya tienen hasta la fecha de inicio. La administración puede hacer todo.
         El <strong>cupo</strong> cuenta campistas y líderes (no Staff); al llegar al límite, lo que registre una iglesia queda en lista de espera.
         Vacío = sin límite.</p>
       {error && <p className="resumen-errores" role="alert">{error}</p>}
