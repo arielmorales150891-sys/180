@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
 import { Campo, IconoEnfermeria, ListaEditable, Opciones, SI_NO, Texto } from './controles';
 import {
-  aFila, campamentosElegibles, camposVisibles, colones, costo, desdeFila, DUENOS_TELEFONO, edadEn, esAdmin, fechaISO, fechaReferencia, inscripcionCerrada,
+  aFila, campamentosElegibles, camposVisibles, colones, correccionCerrada, costo, desdeFila, DUENOS_TELEFONO, edadEn, esAdmin, fechaISO, fechaReferencia, inscripcionCerrada,
   OTRA_PERSONA, fichaVacia, fueraDeRango, mensajeError, puedeEscribir, tiposDisponibles, validar,
   type Estado, type Ficha, type Fila, type Perfil, type Tipo,
 } from './reglas';
@@ -44,9 +44,10 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   const formulario = useRef<HTMLFormElement>(null);
   const [cupos, setCupos] = useState<Cupo[]>([]);
   useEffect(() => { cargarCupos().then(setCupos).catch(() => {}); }, []);
-  // Inscripción cerrada: las iglesias ya no modifican los registros de ese campamento.
+  // Inscripción cerrada: las iglesias solo corrigen datos (sin eliminar ni cambiar de campamento) hasta el día de inicio.
   const campamentoGuardado = catalogo.campamentos.find(c => c.id === original?.campamento_id);
-  const cerrado = inscripcionCerrada(perfil.rol, campamentoGuardado);
+  const cerrado = correccionCerrada(perfil.rol, campamentoGuardado);
+  const soloCorregir = !cerrado && inscripcionCerrada(perfil.rol, campamentoGuardado);
   const soloLectura = !puedeEscribir(perfil.rol) || cerrado;
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   const precio = costo(catalogo.costos, ficha.campamento_id, ficha.tipo);
   const advertenciaEdad = fueraDeRango(edad, ficha.tipo, campamento);
   const campamentos = campamentosElegibles(perfil, catalogo.campamentos).filter(c => !c.es_grupal);
-  const cerradoElegido = !cerrado && inscripcionCerrada(perfil.rol, campamento);
+  const cerradoElegido = !cerrado && !soloCorregir && inscripcionCerrada(perfil.rol, campamento);
   const cupo = cupos.find(c => c.campamento_id === ficha.campamento_id);
   // El cupo se revisa al entrar al campamento (registro nuevo o cambio de campamento); Staff no ocupa cupo.
   const entraAlCampamento = !original || original.campamento_id !== ficha.campamento_id;
@@ -254,6 +255,9 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       {cerrado && (
         <p className="aviso-cerrado">🔒 La inscripción de <strong>{campamentoGuardado?.nombre}</strong> está cerrada. El registro se puede ver, pero ya no se puede modificar.</p>
       )}
+      {soloCorregir && campamentoGuardado?.fecha_inicio && (
+        <p className="aviso-cerrado">La inscripción de <strong>{campamentoGuardado.nombre}</strong> está cerrada, pero puedes corregir los datos de este registro hasta el {fechaLarga(campamentoGuardado.fecha_inicio)}, inicio del campamento.</p>
+      )}
       {original?.estado === 'en_espera' && (
         <div className="aviso-espera con-accion">
           <p>⏳ Este registro está <strong>en lista de espera</strong>: el campamento llegó a su cupo.
@@ -294,7 +298,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
               </select>
             </Campo>
           )}
-          {perfil.rol === 'iglesia_campamento' ? (
+          {perfil.rol === 'iglesia_campamento' || soloCorregir ? (
             <div className="campo"><span className="etiqueta">Campamento</span><p className="fijo">{campamento?.nombre}</p></div>
           ) : (
             <Campo id="campamento_id" etiqueta="Campamento" error={e.campamento_id}>
@@ -458,7 +462,7 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
         {!soloLectura && <button className="primario" type="submit" disabled={guardando || cerradoElegido}>
           {guardando ? paso || 'Guardando…' : registroId ? 'Guardar cambios' : cupoLleno && !admin ? 'Guardar en lista de espera' : 'Guardar registro'}</button>}
         <button className="secundario" type="button" onClick={alTerminar}>{soloLectura ? 'Volver' : 'Cancelar'}</button>
-        {registroId && !soloLectura && <button className="peligro" type="button" onClick={eliminar}>Eliminar</button>}
+        {registroId && !soloLectura && !soloCorregir && <button className="peligro" type="button" onClick={eliminar}>Eliminar</button>}
       </div>
     </form>
   );

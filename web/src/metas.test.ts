@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { avance, clave, leerMeta, nivel, porcentaje, sumarAvance } from './metas';
-import { enCampamento, esConsulta, inscripcionCerrada, porFecha, puedeEscribir, type Campamento } from './reglas';
+import { correccionCerrada, enCampamento, esConsulta, inscripcionCerrada, porFecha, puedeEscribir, type Campamento } from './reglas';
 import { agruparPorIglesia, posiciones } from './resumen';
 
 describe('metas de campistas', () => {
@@ -56,6 +56,15 @@ describe('roles de consulta, inscripción cerrada y lista de espera', () => {
     expect(inscripcionCerrada('admin', c(false))).toBe(false);
     expect(inscripcionCerrada('iglesia_general', c(true))).toBe(false);
     expect(inscripcionCerrada('iglesia_general', undefined)).toBe(false);
+  });
+  it('con la inscripción cerrada las iglesias corrigen hasta el día de inicio', () => {
+    const camp = (inscripcion_abierta: boolean, fecha_inicio: string | null) => ({ id: 1, inscripcion_abierta, fecha_inicio } as Campamento);
+    expect(correccionCerrada('iglesia_general', camp(false, '2027-01-14'), '2027-01-13')).toBe(false);
+    expect(correccionCerrada('iglesia_campamento', camp(false, '2027-01-14'), '2027-01-14')).toBe(false);
+    expect(correccionCerrada('iglesia_general', camp(false, '2027-01-14'), '2027-01-15')).toBe(true);
+    expect(correccionCerrada('iglesia_general', camp(false, null), '2027-01-13')).toBe(true);
+    expect(correccionCerrada('iglesia_general', camp(true, '2027-01-14'), '2027-01-15')).toBe(false);
+    expect(correccionCerrada('admin', camp(false, '2027-01-14'), '2027-01-15')).toBe(false);
   });
   it('la lista de espera y los no aceptados no están en el campamento', () => {
     expect(enCampamento('aprobado')).toBe(true);

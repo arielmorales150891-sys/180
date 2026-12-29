@@ -14,7 +14,7 @@ export interface Campamento {
   tipos_permitidos: Tipo[]; fecha_inicio: string | null; fecha_fin?: string | null; orden: number; activo: boolean; cuenta?: string | null;
   /** Máximo de campistas y líderes; null = sin límite. */
   cupo?: number | null;
-  /** Si está cerrada, las iglesias ya no agregan ni modifican registros. */
+  /** Si está cerrada, las iglesias ya no agregan registros; los existentes se corrigen hasta la fecha de inicio. */
   inscripcion_abierta?: boolean;
 }
 export interface Costo { campamento_id: number; tipo: Tipo; monto: number }
@@ -40,8 +40,11 @@ export const puedeEscribir = (rol: Rol) => rol !== 'enfermeria' && rol !== 'dire
 /** Roles que consultan todo (o todo su campamento) sin editar: ven todas las iglesias y el Staff. */
 export const esConsulta = (rol: Rol) => rol === 'enfermeria' || rol === 'director';
 export const esIglesia = (rol: Rol) => rol === 'iglesia_general' || rol === 'iglesia_campamento';
-/** Las iglesias solo agregan o modifican mientras la inscripción del campamento está abierta. */
+/** Las iglesias solo agregan, eliminan o cambian de campamento mientras la inscripción está abierta. */
 export const inscripcionCerrada = (rol: Rol, c: Campamento | undefined) => esIglesia(rol) && c?.inscripcion_abierta === false;
+/** Con la inscripción cerrada, las iglesias aún corrigen los datos hasta el día de inicio del campamento (inclusive). */
+export const correccionCerrada = (rol: Rol, c: Campamento | undefined, hoy = hoyCR()) =>
+  inscripcionCerrada(rol, c) && !(c?.fecha_inicio && hoy <= c.fecha_inicio);
 export const enCampamento = (e: Estado) => e === 'aprobado' || e === 'pendiente_revision';
 
 export function fichaVacia(perfil: Perfil): Ficha {

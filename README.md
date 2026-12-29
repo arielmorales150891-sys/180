@@ -72,6 +72,7 @@ Menú para Admin 180 y Admin Configuración:
 - **Configuración** (solo Admin Configuración):
   - Campamentos: fechas, rango de edad, costos por tipo y activo. Al cambiar la fecha de inicio o el rango, la edad y el estado de los registros se recalculan solos.
   - Campamentos nuevos: se crean opcionalmente con una cuenta por iglesia.
+  - Inscripción y cupos: con la inscripción cerrada, las iglesias no agregan, eliminan ni cambian de campamento, pero corrigen datos y documentos hasta el día de inicio del campamento (inclusive). En Obreros y pastores la cantidad queda fija.
   - Iglesias: agregar, opcionalmente con sus cuentas; renombrar; desactivar.
   - Cuentas: crear, generar contraseña nueva (cierra las sesiones abiertas) y desactivar.
   - Cierre de temporada: borra todos los documentos.
