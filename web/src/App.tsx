@@ -108,7 +108,7 @@ export function App() {
   const activo = (r: string) => r === '/' ? ruta === '/' || ruta === '/campistas' || ruta.startsWith('/registro') || ruta === '/nuevo' : ruta === r;
 
   let contenido;
-  if (verRol) contenido = <RolEnfermeria catalogo={catalogo} editar={perfil.rol === 'enfermeria_admin' && !ampliada} soloCalendario={ampliada} soloCampamento={director ? perfil.campamento_id : null} />;
+  if (verRol) contenido = <RolEnfermeria catalogo={catalogo} editar={perfil.rol === 'enfermeria_admin'} soloCalendario={ampliada} soloCampamento={director ? perfil.campamento_id : null} />;
   else if (soloGrupal || ruta === '/obreros') contenido = <Grupal perfil={perfil} catalogo={catalogo} />;
   else if (ruta === '/nuevo') contenido = <Formulario key="nuevo" perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} alTerminar={() => ir('/')} />;
   else if (ruta.startsWith('/registro/')) contenido = <Formulario key={ruta} perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} registroId={ruta.slice(10)} alTerminar={() => history.length > 1 ? history.back() : ir('/')} />;

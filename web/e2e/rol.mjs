@@ -144,8 +144,12 @@ try {
   await aparte.locator('.rol-turno').first().waitFor();
   await aparte.setViewportSize({ width: 1600, height: 900 });
   assert.equal(await aparte.locator('.rol-campamento').count(), 23, 'todos los campamentos');
-  assert.equal(await aparte.locator('header, select, .pestanas, button, .rol-calendario a').count(), 0, 'sin menú, filtros ni botones');
+  assert.equal(await aparte.locator('header, select, .pestanas, .rol-calendario a, .rol-calendario button').count(), 0, 'sin menú, filtros ni edición');
   await foto(aparte, 'aparte');
+  const antes = bd.rol_enfermeria_versiones.length;
+  await aparte.getByRole('button', { name: 'PDF del calendario' }).click();
+  assert.match(await guardarPdf(aparte, 'calendario'), /Rol de Enfermería - Calendario v2\.pdf/);
+  assert.equal(bd.rol_enfermeria_versiones.length, antes + 1, 'Admin Enfermería también crea la versión desde la pestaña');
   await aparte.close();
   await p.getByRole('button', { name: 'Generar PDF', exact: true }).click();
   await p.getByText('v2.pdf').waitFor();
@@ -226,6 +230,15 @@ try {
   await p.getByRole('button', { name: 'Generar PDF de 11-12 años' }).click();
   await p.getByText('v3.pdf').waitFor();
   await guardarPdf(p, 'rol-horarios');
+  // Mucha gente por turno: el calendario sigue completo en el PDF.
+  const guardado = [bd.personal_enfermeria, bd.turnos_enfermeria];
+  bd.personal_enfermeria = Array.from({ length: 6 }, (_, i) => ({ id: 'x' + i, nombre: `María Fernanda Rodríguez ${i}`, puesto: null, telefono: null }));
+  bd.turnos_enfermeria = bd.campamentos.flatMap(c => ['am', 'pm'].flatMap(turno => bd.personal_enfermeria.map(x => ({ campamento_id: c.id, fecha: c.fecha_inicio, turno, personal_id: x.id }))));
+  await p.getByRole('button', { name: 'PDF del calendario' }).click();
+  await p.getByText('Calendario v4.pdf').waitFor();
+  await guardarPdf(p, 'calendario-lleno');
+  [bd.personal_enfermeria, bd.turnos_enfermeria] = guardado;
+  await p.reload();
   await p.getByRole('button', { name: 'Horarios' }).click();
   await p.getByRole('button', { name: 'Quitar PM de 11-12 años · viernes 15 de enero' }).click();
   await p.getByText(/se quitó el horario especial de PM/).waitFor();
@@ -239,7 +252,7 @@ try {
     await c.locator('.rol-turno').first().waitFor();
     assert.equal(await c.locator('button.rol-turno').count(), 0, rol + ' no edita');
     assert.equal(await c.getByRole('button', { name: /^(Personal|Horarios)/ }).count(), 0, rol + ' no administra');
-    assert.equal(await c.getByRole('button', { name: /PDF/ }).count(), campamento ? 0 : 2);
+    assert.equal(await c.getByRole('button', { name: /PDF/ }).count(), campamento ? 0 : 3);
     assert.equal(await c.locator('.rol-campamento').count(), campamento ? (campamento === 3 ? 3 : 5) : 23, 'campamentos que ve ' + rol);
     if (campamento !== 8) await c.getByRole('link', { name: 'Llamar a Ana Mora Jiménez' }).first().waitFor();
     assert.ok(await c.evaluate(() => document.documentElement.scrollWidth <= innerWidth), rol + ': no se sale de la pantalla');
