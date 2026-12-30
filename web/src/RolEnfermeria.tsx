@@ -48,9 +48,10 @@ function Contacto({ persona }: { persona: Persona }) {
   );
 }
 
-export function RolEnfermeria({ catalogo, editar, soloCalendario = false, soloCampamento = null }: {
+export function RolEnfermeria({ catalogo, editar: puedeEditar, soloCalendario = false, soloCampamento = null }: {
   catalogo: Catalogo; editar: boolean; /** Pestaña aparte: el calendario completo y nada más. */ soloCalendario?: boolean; soloCampamento?: number | null;
 }) {
+  const editar = puedeEditar && !soloCalendario;
   const [datos, setDatos] = useState<Datos | null>(null);
   const [vista, setVista] = useState<'calendario' | 'personal' | 'horarios'>('calendario');
   const [elegido, setElegido] = useState<number | 'todos'>('todos');
@@ -93,28 +94,30 @@ export function RolEnfermeria({ catalogo, editar, soloCalendario = false, soloCa
    * el equipo o con una hoja por persona. Si el rol cambió y quien lo genera es Admin Enfermería, lleva una versión nueva;
    * Enfermería no crea versiones: si hay cambios sin versión, el PDF lleva la fecha de consulta.
    */
-  async function generar(de: { personas?: Persona[]; campamentos: Campamento[]; nombre: string }) {
+  async function generar(de: { personas?: Persona[]; campamentos: Campamento[]; nombre: string; calendario?: boolean }) {
     setGenerando(true); setError(''); setListo(null);
     try {
       const d = await recargar();
       const actuales = separar(catalogo.campamentos, d.asignaciones).vigentes;
       const texto = contenidoRol(todos, d.personal, actuales, d.horarios);
       let v = d.version;
-      if (editar && v?.contenido !== texto) {
+      if (puedeEditar && v?.contenido !== texto) {
         const r = await supabase.from('rol_enfermeria_versiones').insert({ numero: (v?.numero ?? 0) + 1, contenido: texto }).select('numero,contenido,generado_en').single();
         if (r.error) throw r.error;
         v = r.data as Version;
         setDatos({ ...d, version: v });
       }
-      const { rolPdf } = await import('./rolPdf');
-      const blob = await rolPdf({ todos, campamentos: de.campamentos, personal: d.personal, asignaciones: actuales, horarios: d.horarios,
-        version: v?.contenido === texto ? v.numero : null, generadoEn: v?.contenido === texto ? v.generado_en : new Date().toISOString(),
+      const comun = { todos, personal: d.personal, asignaciones: actuales, horarios: d.horarios,
+        version: v?.contenido === texto ? v.numero : null, generadoEn: v?.contenido === texto ? v.generado_en : new Date().toISOString() };
+      const blob = de.calendario ? await (await import('./calendarioPdf')).calendarioPdf(comun) : await (await import('./rolPdf')).rolPdf({ ...comun, campamentos: de.campamentos,
         personas: de.personas && d.personal.filter(p => de.personas!.some(x => x.id === p.id)) });
       const titulo = `Rol de Enfermería${de.nombre && ` - ${de.nombre}`}`;
       setListo({ url: URL.createObjectURL(blob), blob, archivo: `${titulo}${v?.contenido === texto ? ` v${v.numero}` : ''}.pdf`, titulo, contenido: texto });
     } catch { setError('No se pudo generar el PDF. Revisa tu conexión e intenta de nuevo.'); }
     finally { setGenerando(false); }
   }
+
+  const pdfCalendario = () => generar({ campamentos: todos, nombre: 'Calendario', calendario: true });
 
   async function asignar(c: Celda, persona: Persona, poner: boolean) {
     const a: Asignacion = { campamento_id: c.campamento.id, fecha: c.fecha, turno: c.turno, personal_id: persona.id };
@@ -149,6 +152,8 @@ export function RolEnfermeria({ catalogo, editar, soloCalendario = false, soloCa
         <h2>{soloCalendario ? 'Rol de turnos de Enfermería' : 'Rol de turnos'}</h2>
         {!soloCalendario && vista === 'calendario' && todos.length > 0 && (
           <a className="secundario" href="#/rol?ampliada=1" target="_blank" rel="noreferrer">Ver calendario en pestaña aparte ↗</a>)}
+        {soloCalendario && soloCampamento === null && todos.length > 0 && (
+          <button className="primario" disabled={generando} onClick={pdfCalendario}>{generando ? 'Generando…' : 'PDF del calendario'}</button>)}
       </div>
       <p className="ayuda">{TURNOS.map((t, i) => <span key={t.id}>{i > 0 && ' · '}Turno <strong>{t.nombre}</strong>: {textoHoras(horasDe(horarios, t.id, elegido === 'todos' ? soloCampamento : elegido))}</span>)}{editar && ' Toca un turno para asignar personas; se guarda al instante.'}</p>
       {error && <p className="resumen-errores" role="alert">{error}</p>}
@@ -191,6 +196,7 @@ export function RolEnfermeria({ catalogo, editar, soloCalendario = false, soloCa
             <div className="acciones">
               <button className="primario" disabled={generando || !visibles.length} onClick={() => generar({ personas: persona && [persona], campamentos: visibles, nombre: filtro.replace(' · ', ' - ') })}>
                 {generando ? 'Generando…' : `Generar PDF${filtro ? ` de ${filtro}` : ''}`}</button>
+              <button className="secundario" disabled={generando || !todos.length} onClick={pdfCalendario}>PDF del calendario</button>
               {!persona && enVista.length > 0 && <button className="secundario" disabled={generando}
                 onClick={() => generar({ personas: personal.filter(p => carga(enVista, horarios, p.id).turnos), campamentos: visibles, nombre: [filtro, 'por persona'].filter(Boolean).join(' - ') })}>PDF con una hoja por persona</button>}
             </div>
@@ -220,7 +226,8 @@ export function RolEnfermeria({ catalogo, editar, soloCalendario = false, soloCa
                 {s.map(d => {
                   const suyos = d.campamentos.filter(c => turnosDe(catalogo.campamentos, c, d.fecha).some(t => deLaPersona(c.id, d.fecha, t.id)));
                   return (
-                    <div key={d.fecha} className={'rol-dia' + (suyos.length ? '' : ' libre')}>
+                    <div key={d.fecha} className={'rol-dia' + (suyos.length ? '' : ' libre')}
+                      style={suyos.length ? { '--dia': colorDe(catalogo.campamentos, suyos[0].id), '--dia2': colorDe(catalogo.campamentos, suyos.at(-1)!.id) } as CSSProperties : undefined}>
                       <span className="rol-fecha"><b>{Number(d.fecha.slice(8))} <small>{diaLargo(d.fecha).split(' ')[3].slice(0, 3)}</small></b><span>{mayuscula(diaLargo(d.fecha))}</span></span>
                       {suyos.map(c => (
                         <div key={c.id} className="rol-campamento" style={color(c)}>
