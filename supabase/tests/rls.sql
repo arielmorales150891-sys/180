@@ -556,7 +556,10 @@ select pg_temp.falla('insert into turnos_enfermeria (campamento_id, fecha, turno
 select pg_temp.ok(pg_temp.filas('insert into rol_enfermeria_versiones (numero, contenido) values (1, ''x'')') = 1, 'guarda la versión del PDF');
 select pg_temp.ok(pg_temp.filas('update rol_enfermeria_versiones set contenido = ''y''') = 0, 'las versiones no se cambian');
 select pg_temp.como('00000000-0000-4000-8000-000000000006');
-select pg_temp.ok(pg_temp.cuenta('select * from personal_enfermeria') = 0 and pg_temp.cuenta('select * from turnos_enfermeria') = 0 and pg_temp.cuenta('select * from rol_enfermeria_versiones') = 0, 'Enfermería no ve el rol de turnos');
+select pg_temp.ok(pg_temp.cuenta('select * from personal_enfermeria') = 1 and pg_temp.cuenta('select * from turnos_enfermeria') = 2 and pg_temp.cuenta('select * from rol_enfermeria_versiones') = 1, 'Enfermería consulta el rol de turnos');
+select pg_temp.ok(pg_temp.filas('update personal_enfermeria set nombre = ''X''') = 0 and pg_temp.filas('delete from personal_enfermeria') = 0 and pg_temp.filas('delete from turnos_enfermeria') = 0 and pg_temp.filas('update turnos_enfermeria set turno = ''am''') = 0, 'Enfermería no cambia el rol de turnos');
+select pg_temp.falla('insert into turnos_enfermeria (campamento_id, fecha, turno, personal_id) select campamento_id, fecha + 1, turno, personal_id from turnos_enfermeria', 'Enfermería no asigna turnos');
+select pg_temp.falla('insert into rol_enfermeria_versiones (numero, contenido) values (2, ''x'')', 'Enfermería no crea versiones');
 select pg_temp.falla('insert into personal_enfermeria (nombre) values (''Otra'')', 'Enfermería no agrega personal');
 select pg_temp.como('00000000-0000-4000-8000-000000000001');
 select pg_temp.ok(pg_temp.cuenta('select * from personal_enfermeria') = 0 and pg_temp.cuenta('select * from turnos_enfermeria') = 0 and pg_temp.cuenta('select * from rol_enfermeria_versiones') = 0, 'una iglesia no ve el rol de turnos');

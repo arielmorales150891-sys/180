@@ -80,7 +80,7 @@ Menú para Admin 180 y Admin Configuración:
 
 ### Rol de turnos de Enfermería
 
-La cuenta **Admin Enfermería** (rol `enfermeria_admin`, se crea en Configuración → Cuentas) ve lo mismo que Enfermería y además tiene **Rol de turnos**: un calendario con los días de cada campamento y dos turnos por día, AM (7 a. m. a 2 p. m.) y PM (2 p. m. a 8 p. m.). Ahí agrega al personal, asigna turnos y genera el PDF (de todos los campamentos, de uno o de una persona) para compartirlo. Cada PDF lleva número de versión; si el rol cambia, la app avisa y al generarlo de nuevo sube la versión. Nadie más ve el rol; la cuenta de Enfermería de siempre no cambia.
+La cuenta **Admin Enfermería** (rol `enfermeria_admin`, se crea en Configuración → Cuentas) ve lo mismo que Enfermería y además tiene **Rol de turnos**: un calendario con los días de cada campamento y dos turnos por día, AM (7 a. m. a 2 p. m.) y PM (2 p. m. a 8 p. m.). Ahí agrega al personal, asigna turnos y genera el PDF (de todos los campamentos, de uno o de una persona) para compartirlo. Cada PDF lleva número de versión; si el rol cambia, la app avisa y al generarlo de nuevo sube la versión. El PDF sale de lo que esté elegido arriba: todo el equipo o una persona, todos los campamentos o uno, o una hoja por persona. La cuenta de Enfermería consulta el mismo calendario y descarga los PDF, sin poder editar ni crear versiones. Nadie más ve el rol.
 
 Enfermería y las cuentas de iglesia no ven el panel. La base de datos también lo impide: los pagos y las funciones de cuentas están restringidos por rol.
 

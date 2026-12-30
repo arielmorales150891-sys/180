@@ -95,12 +95,12 @@ export function App() {
   const pIglesia = numero(params.get('iglesia')), pCampamento = numero(params.get('campamento'));
 
   const enfermeria = esEnfermeria(perfil.rol);
-  const planeaRol = perfil.rol === 'enfermeria_admin' && ruta === '/rol';
+  const verRol = enfermeria && ruta === '/rol';
   const menu: [string, string][] = admin ? [
     ['/asistencia', 'Asistencia'], ['/', 'Campistas'], ['/advertencias', 'Advertencias'], ['/espera', 'Lista de espera'], ['/metas', 'Metas'],
     ['/finanzas', 'Finanzas'], ['/pago', 'Registrar pago'],
     ['/obreros', 'Obreros y pastores'], ...(config ? [['/configuracion', 'Configuración'] as [string, string]] : []),
-  ] : enfermeria ? [['/', 'Campistas'], ['/atendidos', 'Atendidos'], ...(perfil.rol === 'enfermeria_admin' ? [['/rol', 'Rol de turnos'] as [string, string]] : [])] : [];
+  ] : enfermeria ? [['/', 'Campistas'], ['/atendidos', 'Atendidos'], ['/rol', 'Rol de turnos']] : [];
   const insignias: Record<string, number | null> = { '/advertencias': pendientes, '/espera': enEspera };
   const activo = (r: string) => r === '/' ? ruta === '/' || ruta === '/campistas' || ruta.startsWith('/registro') || ruta === '/nuevo' : ruta === r;
 
@@ -114,7 +114,7 @@ export function App() {
   else if (admin && ruta === '/espera') contenido = <ListaEspera catalogo={catalogo} abrir={id => ir('/registro/' + id)} alCambiar={contar} />;
   else if (admin && ruta === '/metas') contenido = <Metas catalogo={catalogo} />;
   else if (enfermeria && ruta === '/atendidos') contenido = <Atendidos catalogo={catalogo} abrir={id => ir('/registro/' + id)} />;
-  else if (planeaRol) contenido = <RolEnfermeria catalogo={catalogo} />;
+  else if (verRol) contenido = <RolEnfermeria catalogo={catalogo} editar={perfil.rol === 'enfermeria_admin'} />;
   else if (admin && ruta === '/pago') contenido = <RegistrarPago catalogo={catalogo} />;
   else if (config && ruta === '/configuracion') contenido = <Configuracion perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} />;
   else contenido = <Lista key={completa} perfil={perfil} catalogo={catalogo} abrir={id => ir('/registro/' + id)} nuevo={() => ir('/nuevo')}
@@ -141,7 +141,7 @@ export function App() {
           </div>
         </header>
       )}
-      <main className={'contenido' + (ampliada || planeaRol ? ' ampliada' : '')}>{contenido}</main>
+      <main className={'contenido' + (ampliada || verRol ? ' ampliada' : '')}>{contenido}</main>
     </>
   );
 }

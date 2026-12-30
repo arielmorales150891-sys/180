@@ -86,9 +86,8 @@ async function guardarPdf(p, n) {
 const navegador = await chromium.launch();
 try {
   let p = await entrar(navegador, 'enfermeria', { viewport: { width: 1280, height: 900 } });
-  assert.equal(await p.getByRole('link', { name: 'Rol de turnos' }).count(), 0, 'Enfermería sigue igual, sin rol de turnos');
-  await p.goto(BASE + '/#/rol');
-  assert.equal(await p.getByRole('heading', { name: 'Rol de turnos' }).count(), 0, 'ni escribiendo la dirección');
+  await p.getByRole('link', { name: 'Rol de turnos' }).click();
+  await p.getByText('Todavía no hay turnos asignados.').waitFor();
   await p.context().close();
 
   p = await entrar(navegador, 'enfermeria_admin', { viewport: { width: 1360, height: 900 }, acceptDownloads: true });
@@ -133,7 +132,7 @@ try {
   await p.getByRole('button', { name: 'Listo' }).click();
   await p.getByText(/Hay cambios desde la/).waitFor();
   await foto(p, 'cambios');
-  await p.getByRole('button', { name: 'Volver a generar PDF' }).click();
+  await p.getByRole('button', { name: 'Generar PDF', exact: true }).click();
   await p.getByText('v2.pdf').waitFor();
   assert.match(await guardarPdf(p, 'rol-v2'), /v2\.pdf/);
   await p.getByRole('button', { name: 'Personal' }).click();
@@ -142,6 +141,43 @@ try {
   await p.getByText('Ana Mora Jiménez v2.pdf').waitFor();
   assert.match(await guardarPdf(p, 'rol-ana'), /Ana Mora Jiménez v2\.pdf/);
   assert.equal(bd.rol_enfermeria_versiones.length, 2, 'sin cambios no sube la versión');
+
+  // Reportes por campamento, por persona y con una hoja por persona.
+  await p.getByRole('button', { name: 'Calendario' }).click();
+  await p.getByLabel('Campamento', { exact: true }).selectOption({ label: '11-12 años' });
+  await p.getByRole('button', { name: 'Generar PDF de 11-12 años' }).click();
+  await p.getByText('Rol de Enfermería - 11-12 años v2.pdf').waitFor();
+  await guardarPdf(p, 'rol-campamento');
+  await p.getByRole('button', { name: 'PDF con una hoja por persona' }).click();
+  await p.getByText('Rol de Enfermería - 11-12 años - por persona v2.pdf').waitFor();
+  await guardarPdf(p, 'rol-por-persona');
+  await p.getByLabel('Ver las asignaciones de').selectOption({ label: 'Carla Núñez Peña' });
+  await p.getByText('Carla Núñez Peña no tiene turnos en este campamento.').waitFor();
+  await p.getByLabel('Campamento', { exact: true }).selectOption('todos');
+  assert.equal(await p.locator('.rol-turno').count(), 2, 'solo los turnos de Carla');
+  await p.getByRole('button', { name: 'Personal' }).click();
+
+  // Enfermería: consulta sin editar.
+  const e = await entrar(navegador, 'enfermeria', { viewport: { width: 1360, height: 900 }, acceptDownloads: true });
+  await e.getByRole('link', { name: 'Rol de turnos' }).click();
+  await e.locator('.rol-turno').first().waitFor();
+  await foto(e, 'consulta');
+  assert.equal(await e.locator('button.rol-turno').count(), 0, 'los turnos no se pueden tocar');
+  assert.equal(await e.getByRole('button', { name: 'Personal' }).count(), 0, 'no administra personal');
+  await e.getByLabel('Ver las asignaciones de').selectOption({ label: 'Ana Mora Jiménez' });
+  assert.equal(await e.locator('.rol-turno').count(), 4, 'solo los turnos de Ana');
+  await foto(e, 'consulta-persona');
+  await e.getByRole('button', { name: 'Generar PDF de Ana Mora Jiménez' }).click();
+  assert.match(await guardarPdf(e, 'consulta-ana'), /Ana Mora Jiménez v2\.pdf/);
+  const quitado = bd.turnos_enfermeria.pop();
+  await e.getByRole('button', { name: 'Generar PDF de Ana Mora Jiménez' }).click();
+  await e.getByText('Rol de Enfermería - Ana Mora Jiménez.pdf').waitFor();
+  assert.equal(bd.rol_enfermeria_versiones.length, 2, 'Enfermería no crea versiones');
+  bd.turnos_enfermeria.push(quitado);
+  await e.setViewportSize({ width: 390, height: 844 });
+  await foto(e, 'consulta-celular');
+  await e.context().close();
+
   await p.getByRole('button', { name: 'Eliminar a Beatriz Solano' }).click();
   await p.getByText('Beatriz Solano').waitFor({ state: 'detached' });
   assert.equal(bd.turnos_enfermeria.length, 6, 'sus 3 turnos se quitan');
