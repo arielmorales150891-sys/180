@@ -425,6 +425,18 @@ select pg_temp.ok((select inscripcion_abierta from campamentos where nombre = '1
 select pg_temp.como('00000000-0000-4000-8000-000000000001');
 select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000008', 'Alajuela', '11-12 años', 'campista', 11)) = 1, 'reabierta sola: la iglesia agrega');
 select pg_temp.ok((select not inscripcion_abierta from campamentos where nombre = '11-12 años'), 'y se cierra otra vez al llenarse');
+select pg_temp.sistema();
+update campamentos set fecha_inicio = privado.hoy_cr() - 1, fecha_fin = null where nombre = '11-12 años';
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.filas('delete from registros where id = ''20000000-0000-4000-8000-000000000008''') = 0, 'llena, después del inicio: la iglesia no elimina');
+select pg_temp.sistema();
+update campamentos set fecha_inicio = privado.hoy_cr(), fecha_fin = null where nombre = '11-12 años';
+select pg_temp.como('00000000-0000-4000-8000-000000000008');
+select pg_temp.ok(pg_temp.filas('delete from registros where id = ''20000000-0000-4000-8000-000000000008''') = 0, 'llena: otra cuenta no elimina registros ajenos');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.filas('delete from registros where id = ''20000000-0000-4000-8000-000000000008''') = 1, 'cerrada por cupo lleno: la iglesia elimina a los suyos');
+select pg_temp.ok((select inscripcion_abierta from campamentos where nombre = '11-12 años'), 'la baja de la iglesia la reabre sola');
+select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000008', 'Alajuela', '11-12 años', 'campista', 11)) = 1, 'y otra persona ocupa el lugar');
 select pg_temp.como('00000000-0000-4000-8000-000000000005');
 select pg_temp.filas('update campamentos set inscripcion_abierta = true where nombre = ''11-12 años''');
 select pg_temp.filas('update campamentos set inscripcion_abierta = false where nombre = ''11-12 años''');
