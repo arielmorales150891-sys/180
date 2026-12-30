@@ -4,12 +4,12 @@ import autoTable from 'jspdf-autotable';
 import { logoBlanco } from './fichaImagen';
 import { rangoFechas } from './config';
 import type { Campamento } from './reglas';
-import { carga, colorDe, conFechas, diaLargo, diasDe, personasDe, semanas, TURNOS, type Asignacion, type Persona } from './rol';
+import { carga, colorDe, conFechas, diaLargo, diasDe, horasDe, mismasHoras, personasDe, semanas, textoHoras, TURNOS, type Asignacion, type Horario, type Persona } from './rol';
 
 export interface DatosRol {
   /** Todos los del calendario (para los colores) y los que van en este PDF. */
   todos: Campamento[]; campamentos: Campamento[];
-  personal: Persona[]; asignaciones: Asignacion[];
+  personal: Persona[]; asignaciones: Asignacion[]; horarios: Horario[];
   /** Nulo: hay cambios que todavía no tienen versión; el PDF lleva solo la fecha. */
   version: number | null; generadoEn: string;
   /** Una hoja por persona con solo sus turnos. Sin esto, el rol completo por campamento. */
@@ -47,7 +47,8 @@ export async function rolPdf(d: DatosRol): Promise<Blob> {
     let y = CABECERA + 12;
     texto(titulo, MARGEN, y, 18, 'bold', TINTA); y += 7;
     texto([vigencia, alcance && `Solo ${alcance}`].filter(Boolean).join(' · '), MARGEN, y, 9.5, 'normal', GRIS); y += 5;
-    texto(`Turno AM: ${TURNOS[0].horario}     Turno PM: ${TURNOS[1].horario}`, MARGEN, y, 9.5, 'normal', GRIS);
+    const unico = campamentos.length === 1 ? campamentos[0].id : null;
+    texto(TURNOS.map(t => `Turno ${t.nombre}: ${textoHoras(horasDe(d.horarios, t.id, unico))}`).join('     '), MARGEN, y, 9.5, 'normal', GRIS);
     return y + 5;
   };
 
@@ -57,7 +58,7 @@ export async function rolPdf(d: DatosRol): Promise<Blob> {
     if (p.puesto) { texto(p.puesto, MARGEN, y + 1, 11, 'bold', ROJO); y += 6; }
     const filas = campamentos.flatMap(c => diasDe(c).flatMap(f => TURNOS.filter(t => personasDe([p], asignaciones, c.id, f, t.id).length).map(t => ({ f, t, c }))))
       .sort((a, b) => a.f < b.f ? -1 : a.f > b.f ? 1 : a.t.id < b.t.id ? -1 : a.t.id > b.t.id ? 1 : 0);
-    const c = carga(asignaciones, p.id), util = ancho - 2 * MARGEN;
+    const c = carga(asignaciones, d.horarios, p.id), util = ancho - 2 * MARGEN;
     const suyos = new Set(filas.map(x => x.c.id)).size;
     const datos: [number, string][] = [[c.turnos, c.turnos === 1 ? 'turno' : 'turnos'], [c.horas, 'horas'], [suyos, suyos === 1 ? 'campamento' : 'campamentos']];
     datos.forEach(([n, t], i) => {
@@ -96,7 +97,7 @@ export async function rolPdf(d: DatosRol): Promise<Blob> {
       y += 7;
     }
     autoTable(doc, { ...estilo, startY: lugar(y, 24), head: [['Día', 'Turno', 'Horario', 'Campamento']],
-      body: filas.length ? filas.map(x => [mayuscula(diaLargo(x.f)), x.t.nombre, x.t.horario, { content: x.c.nombre, styles: { textColor: color(x.c.id), fontStyle: 'bold' as const } }])
+      body: filas.length ? filas.map(x => [mayuscula(diaLargo(x.f)), x.t.nombre, textoHoras(horasDe(d.horarios, x.t.id, x.c.id, x.f)), { content: x.c.nombre, styles: { textColor: color(x.c.id), fontStyle: 'bold' as const } }])
         : [[{ content: 'Sin turnos asignados', colSpan: 4 }]] });
   }
 
@@ -110,15 +111,18 @@ export async function rolPdf(d: DatosRol): Promise<Blob> {
       texto(rangoFechas(c.fecha_inicio, c.fecha_fin), MARGEN + w + 4, y, 9.5, 'normal', GRIS);
       const mitad = (ancho - 2 * MARGEN - 44) / 2;
       autoTable(doc, { ...estilo, startY: y + 2.5, headStyles: { ...estilo.headStyles, fillColor: color(c.id) },
-        head: [['Día', ...TURNOS.map(t => `${t.nombre} · ${t.horario}`)]],
+        head: [['Día', ...TURNOS.map(t => `${t.nombre} · ${textoHoras(horasDe(d.horarios, t.id, c.id))}`)]],
         body: diasDe(c).map(f => [mayuscula(diaLargo(f)), ...TURNOS.map(t => {
           const quienes = personasDe(d.personal, asignaciones, c.id, f, t.id);
-          return quienes.length ? quienes.map(conPuesto).join('\n') : { content: 'Por asignar', styles: { textColor: GRIS, fontStyle: 'italic' as const } };
+          // Si ese día tiene otro horario, se escribe en la casilla.
+          const h = horasDe(d.horarios, t.id, c.id, f);
+          const otro = mismasHoras(h, horasDe(d.horarios, t.id, c.id)) ? '' : `Este día: ${textoHoras(h)}\n`;
+          return quienes.length ? otro + quienes.map(conPuesto).join('\n') : { content: otro + 'Por asignar', styles: { textColor: GRIS, fontStyle: 'italic' as const } };
         })]),
         columnStyles: { 0: { cellWidth: 44, fontStyle: 'bold', fillColor: SUAVE }, 1: { cellWidth: mitad }, 2: { cellWidth: mitad } } });
       y = final();
     }
-    const conTurnos = d.personal.map(p => ({ p, c: carga(asignaciones, p.id) })).filter(x => x.c.turnos).sort((a, b) => a.p.nombre.localeCompare(b.p.nombre, 'es'));
+    const conTurnos = d.personal.map(p => ({ p, c: carga(asignaciones, d.horarios, p.id) })).filter(x => x.c.turnos).sort((a, b) => a.p.nombre.localeCompare(b.p.nombre, 'es'));
     if (conTurnos.length) {
       y = lugar(y + 9, 26);
       texto('Resumen por persona', MARGEN, y, 13, 'bold', TINTA);
