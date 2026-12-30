@@ -4,7 +4,7 @@ import autoTable from 'jspdf-autotable';
 import { logoBlanco } from './fichaImagen';
 import { rangoFechas } from './config';
 import type { Campamento } from './reglas';
-import { carga, colorDe, conFechas, diaLargo, diasDe, horasDe, mismasHoras, personasDe, semanas, textoHoras, TURNOS, type Asignacion, type Horario, type Persona } from './rol';
+import { carga, colorDe, conFechas, diaLargo, diasDe, horasDe, mismasHoras, personasDe, relevo, semanas, textoHoras, TURNOS, type Asignacion, type Horario, type Persona } from './rol';
 
 export interface DatosRol {
   /** Todos los del calendario (para los colores) y los que van en este PDF. */
@@ -113,6 +113,8 @@ export async function rolPdf(d: DatosRol): Promise<Blob> {
       autoTable(doc, { ...estilo, startY: y + 2.5, headStyles: { ...estilo.headStyles, fillColor: color(c.id) },
         head: [['Día', ...TURNOS.map(t => `${t.nombre} · ${textoHoras(horasDe(d.horarios, t.id, c.id))}`)]],
         body: diasDe(c).map(f => [mayuscula(diaLargo(f)), ...TURNOS.map(t => {
+          const otroCampamento = relevo(d.todos, c, f, t.id);
+          if (otroCampamento) return { content: `Turno de ${otroCampamento.nombre}`, styles: { textColor: GRIS, fillColor: SUAVE } };
           const quienes = personasDe(d.personal, asignaciones, c.id, f, t.id);
           // Si ese día tiene otro horario, se escribe en la casilla.
           const h = horasDe(d.horarios, t.id, c.id, f);

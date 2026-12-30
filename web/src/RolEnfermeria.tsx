@@ -6,7 +6,7 @@ import { compartirArchivo } from './fichaImagen';
 import { traerTodo } from './paginas';
 import { mensajeError, soloTelefono, type Campamento } from './reglas';
 import {
-  carga, choques, colorDe, conFechas, contenidoRol, diaLargo, diasDe, horasDe, mismasHoras, mismoTurno, paraWhatsapp, personasDe, semanas, separar,
+  carga, choques, colorDe, conFechas, contenidoRol, diaLargo, diasDe, horasDe, mismasHoras, mismoTurno, paraWhatsapp, personasDe, semanas, separar, turnosDe,
   telefonoLegible, textoHoras, TURNOS, type Asignacion, type Horario, type Horas, type Persona, type Turno,
 } from './rol';
 
@@ -48,7 +48,9 @@ function Contacto({ persona }: { persona: Persona }) {
   );
 }
 
-export function RolEnfermeria({ catalogo, editar, soloCampamento = null }: { catalogo: Catalogo; editar: boolean; soloCampamento?: number | null }) {
+export function RolEnfermeria({ catalogo, editar, soloCalendario = false, soloCampamento = null }: {
+  catalogo: Catalogo; editar: boolean; /** Pestaña aparte: el calendario completo y nada más. */ soloCalendario?: boolean; soloCampamento?: number | null;
+}) {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [vista, setVista] = useState<'calendario' | 'personal' | 'horarios'>('calendario');
   const [elegido, setElegido] = useState<number | 'todos'>('todos');
@@ -60,6 +62,13 @@ export function RolEnfermeria({ catalogo, editar, soloCampamento = null }: { cat
 
   const recargar = () => cargarDatos().then(d => { setDatos(d); return d; });
   useEffect(() => { recargar().catch(() => setError('No se pudo cargar el rol. Revisa tu conexión y recarga la página.')); }, []);
+  // La pestaña aparte puede quedar abierta mucho rato: al volver a ella se actualiza.
+  useEffect(() => {
+    if (!soloCalendario) return;
+    const alVolver = () => { if (document.visibilityState === 'visible') recargar().catch(() => {}); };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => document.removeEventListener('visibilitychange', alVolver);
+  }, [soloCalendario]);
   useEffect(() => () => { if (listo) URL.revokeObjectURL(listo.url); }, [listo]);
 
   const todos = useMemo(() => conFechas(catalogo.campamentos).filter(c => soloCampamento === null || c.id === soloCampamento), [catalogo, soloCampamento]);
@@ -71,7 +80,7 @@ export function RolEnfermeria({ catalogo, editar, soloCampamento = null }: { cat
   const { personal, version, horarios } = datos;
   const persona = personal.find(p => p.id === personaId);
   const desactualizado = editar && !!version && version.contenido !== contenido;
-  const vacios = visibles.reduce((n, c) => n + diasDe(c).reduce((m, f) => m + TURNOS.filter(t => !vigentes.some(a => mismoTurno(a, c.id, f, t.id))).length, 0), 0);
+  const vacios = visibles.reduce((n, c) => n + diasDe(c).reduce((m, f) => m + turnosDe(catalogo.campamentos, c, f).filter(t => !vigentes.some(a => mismoTurno(a, c.id, f, t.id))).length, 0), 0);
   const color = (c: Campamento) => ({ '--camp': colorDe(catalogo.campamentos, c.id) }) as CSSProperties;
   const enVista = vigentes.filter(a => visibles.some(c => c.id === a.campamento_id));
   // Con una persona elegida, el calendario muestra solo sus turnos.
@@ -117,7 +126,7 @@ export function RolEnfermeria({ catalogo, editar, soloCampamento = null }: { cat
 
   /** Agrega a las personas de este turno al mismo turno de los demás días del campamento, sin quitar a nadie. */
   async function repetir(c: Celda) {
-    const nuevas = diasDe(c.campamento).filter(f => f !== c.fecha).flatMap(fecha =>
+    const nuevas = diasDe(c.campamento).filter(f => f !== c.fecha && turnosDe(catalogo.campamentos, c.campamento, f).some(t => t.id === c.turno)).flatMap(fecha =>
       personasDe(personal, vigentes, c.campamento.id, c.fecha, c.turno).map(p => ({ campamento_id: c.campamento.id, fecha, turno: c.turno, personal_id: p.id })));
     const { error } = await supabase.from('turnos_enfermeria').upsert(nuevas, { ignoreDuplicates: true });
     if (error) return mensajeError(error);
@@ -137,7 +146,9 @@ export function RolEnfermeria({ catalogo, editar, soloCampamento = null }: { cat
   return (
     <section className="panel rol">
       <div className="lista-encabezado">
-        <h2>Rol de turnos</h2>
+        <h2>{soloCalendario ? 'Rol de turnos de Enfermería' : 'Rol de turnos'}</h2>
+        {!soloCalendario && vista === 'calendario' && todos.length > 0 && (
+          <a className="secundario" href="#/rol?ampliada=1" target="_blank" rel="noreferrer">Ver calendario en pestaña aparte ↗</a>)}
       </div>
       <p className="ayuda">{TURNOS.map((t, i) => <span key={t.id}>{i > 0 && ' · '}Turno <strong>{t.nombre}</strong>: {textoHoras(horasDe(horarios, t.id, elegido === 'todos' ? soloCampamento : elegido))}</span>)}{editar && ' Toca un turno para asignar personas; se guarda al instante.'}</p>
       {error && <p className="resumen-errores" role="alert">{error}</p>}
@@ -154,7 +165,7 @@ export function RolEnfermeria({ catalogo, editar, soloCampamento = null }: { cat
         </div>
       )}
       {editar && fuera.length > 0 && (
-        <p className="aviso-edad">Hay {fuera.length} {fuera.length === 1 ? 'asignación' : 'asignaciones'} en días que ya no son de campamento ({[...new Set(fuera.map(a => diaLargo(a.fecha)))].join(', ')}). No salen en el calendario ni en el PDF. <button className="enlace" onClick={quitarFuera}>Quitar</button></p>
+        <p className="aviso-edad">Hay {fuera.length} {fuera.length === 1 ? 'asignación' : 'asignaciones'} en turnos que ya no son de ese campamento ({[...new Set(fuera.map(a => diaLargo(a.fecha)))].join(', ')}). No salen en el calendario ni en el PDF. <button className="enlace" onClick={quitarFuera}>Quitar</button></p>
       )}
 
       {editar && <div className="segmentos" role="group" aria-label="Vista">
@@ -166,7 +177,7 @@ export function RolEnfermeria({ catalogo, editar, soloCampamento = null }: { cat
       {vista === 'horarios' ? <Horarios horarios={horarios} campamentos={todos} recargar={recargar} />
         : vista === 'personal' ? <Personal personal={personal} vigentes={vigentes} horarios={horarios} recargar={recargar} generar={p => generar({ personas: [p], campamentos: todos, nombre: p.nombre })} generando={generando} /> : (
         <>
-          {soloCampamento === null && <div className="tarjeta rol-reporte">
+          {soloCampamento === null && !soloCalendario && <div className="tarjeta rol-reporte">
             <div className="campo"><label htmlFor="rol-persona">Ver las asignaciones de</label>
               <select id="rol-persona" value={persona ? personaId : ''} onChange={e => setPersonaId(e.target.value)}>
                 <option value="">Todo el equipo</option>
@@ -193,33 +204,33 @@ export function RolEnfermeria({ catalogo, editar, soloCampamento = null }: { cat
               </ul>
             </div>
           )}
-          {soloCampamento === null && <nav className="pestanas" aria-label="Campamentos">
+          {soloCampamento === null && !soloCalendario && <nav className="pestanas" aria-label="Campamentos">
             <button className={elegido === 'todos' ? 'activa' : ''} onClick={() => setElegido('todos')}>Todos</button>
             {todos.map(c => <button key={c.id} className={elegido === c.id ? 'activa' : ''} onClick={() => setElegido(c.id)}><span className="rol-punto" style={color(c)} />{c.nombre}</button>)}
           </nav>}
           {!personal.length && !editar && <p className="vacio">Todavía no hay turnos asignados.</p>}
           {!personal.length && editar && <p className="aviso-edad">Primero agrega al personal de Enfermería. <button className="enlace" onClick={() => setVista('personal')}>Agregar personal</button></p>}
           {!todos.length && <p className="vacio">{soloCampamento === null ? 'Ningún campamento tiene fechas todavía.' : 'Tu campamento todavía no tiene fechas.'}</p>}
-          {visibles.length > 0 && !persona && <p className="ayuda">{elegido !== 'todos' && <>{mayuscula(rangoFechas(visibles[0].fecha_inicio, visibles[0].fecha_fin))}. </>}{vacios ? `${vacios} ${vacios === 1 ? 'turno' : 'turnos'} sin asignar.` : '✓ Todos los turnos tienen a alguien.'}</p>}
+          {visibles.length > 0 && !persona && !soloCalendario && <p className="ayuda">{elegido !== 'todos' && <>{mayuscula(rangoFechas(visibles[0].fecha_inicio, visibles[0].fecha_fin))}. </>}{vacios ? `${vacios} ${vacios === 1 ? 'turno' : 'turnos'} sin asignar.` : '✓ Todos los turnos tienen a alguien.'}</p>}
           {persona && !resumen?.turnos && <p className="vacio">{persona.nombre} no tiene turnos{elegido === 'todos' ? '' : ' en este campamento'}.</p>}
           <div className={'rol-calendario' + (persona ? ' de-persona' : '')}>
             <div className="rol-semana rol-titulos" aria-hidden="true">{SEMANA.map(d => <span key={d}>{d}</span>)}</div>
             {semanas(visibles).map(s => (
               <div className="rol-semana" key={s[0].fecha}>
                 {s.map(d => {
-                  const suyos = d.campamentos.filter(c => TURNOS.some(t => deLaPersona(c.id, d.fecha, t.id)));
+                  const suyos = d.campamentos.filter(c => turnosDe(catalogo.campamentos, c, d.fecha).some(t => deLaPersona(c.id, d.fecha, t.id)));
                   return (
                     <div key={d.fecha} className={'rol-dia' + (suyos.length ? '' : ' libre')}>
                       <span className="rol-fecha"><b>{Number(d.fecha.slice(8))} <small>{diaLargo(d.fecha).split(' ')[3].slice(0, 3)}</small></b><span>{mayuscula(diaLargo(d.fecha))}</span></span>
                       {suyos.map(c => (
                         <div key={c.id} className="rol-campamento" style={color(c)}>
                           <strong>{c.nombre}</strong>
-                          {TURNOS.filter(t => deLaPersona(c.id, d.fecha, t.id)).map(t => {
+                          {turnosDe(catalogo.campamentos, c, d.fecha).filter(t => deLaPersona(c.id, d.fecha, t.id)).map(t => {
                             const quienes = personasDe(personal, vigentes, c.id, d.fecha, t.id);
                             const horas = horasDe(horarios, t.id, c.id, d.fecha);
                             const especial = !persona && !mismasHoras(horas, horasDe(horarios, t.id));
                             const texto = persona ? <span className="rol-persona">{textoHoras(horas)}</span>
-                              : quienes.length ? quienes.map(p => <span key={p.id} className="rol-persona">{p.nombre}{editar && choques(vigentes, horarios, p.id, c.id, d.fecha, t.id).length > 0 && ' ⚠'}{!editar && <Contacto persona={p} />}</span>)
+                              : quienes.length ? quienes.map(p => <span key={p.id} className="rol-persona">{p.nombre}{editar && choques(vigentes, horarios, p.id, c.id, d.fecha, t.id).length > 0 && ' ⚠'}{!editar && !soloCalendario && <Contacto persona={p} />}</span>)
                               : editar ? '+ Asignar' : 'Sin asignar';
                             const clase = 'rol-turno' + (quienes.length ? '' : ' vacio-turno');
                             return editar ? (
@@ -381,6 +392,8 @@ function Horarios({ horarios, campamentos, recargar }: { horarios: Horario[]; ca
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const campamento = campamentos.find(c => c.id === campamentoId);
+  // El día del relevo, cada campamento tiene un solo turno.
+  const turnos = campamento && fecha ? turnosDe(campamentos, campamento, fecha) : TURNOS;
   const nombreDe = (c: number | null, f: string | null) => c === null ? 'Horario general'
     : `${campamentos.find(x => x.id === c)?.nombre ?? 'Campamento sin fechas'} · ${f ? diaLargo(f) : 'todos los días'}`;
   const valor = (t: Turno) => borrador[t] ?? horasDe(horarios, t, campamentoId, fecha);
@@ -403,14 +416,14 @@ function Horarios({ horarios, campamentos, recargar }: { horarios: Horario[]; ca
   async function guardar(ev: FormEvent) {
     ev.preventDefault();
     setError(''); setAviso('');
-    for (const t of TURNOS) {
+    for (const t of turnos) {
       const h = valor(t.id);
       if (!h.inicio || !h.fin) return setError(`Completa el horario de ${t.nombre}.`);
       if (h.fin <= h.inicio) return setError(`En ${t.nombre}, la salida debe ser después de la entrada.`);
     }
     setOcupado(true);
     let falla = null;
-    for (const t of TURNOS) {
+    for (const t of turnos) {
       if (!borrador[t.id] || falla) continue;
       const h = valor(t.id);
       // Si queda igual a lo que ya le toca, no se guarda aparte: así sigue los cambios del horario general o del campamento.
@@ -445,7 +458,7 @@ function Horarios({ horarios, campamentos, recargar }: { horarios: Horario[]; ca
               {diasDe(campamento).map(d => <option key={d} value={d}>{mayuscula(diaLargo(d))}</option>)}
             </select></div>}
         </div>
-        {TURNOS.map(t => (
+        {turnos.map(t => (
           <fieldset key={t.id} className="campo rol-horas">
             <legend>Turno {t.nombre}</legend>
             {(['inicio', 'fin'] as const).map(k => (

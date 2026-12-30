@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Campamento } from './reglas';
-import { carga, choques, contenidoRol, diaLargo, diasDe, horasDe, paraWhatsapp, personasDe, semanas, separar, telefonoLegible, textoHoras, type Asignacion, type Horario, type Persona } from './rol';
+import { carga, choques, contenidoRol, diaLargo, diasDe, horasDe, paraWhatsapp, personasDe, relevo, semanas, separar, telefonoLegible, textoHoras, turnosDe, type Asignacion, type Horario, type Persona } from './rol';
 
 const camp = (id: number, fecha_inicio: string | null, fecha_fin: string | null = null, activo = true) =>
   ({ id, nombre: `C${id}`, fecha_inicio, fecha_fin, activo, es_grupal: false, orden: id } as Campamento);
@@ -72,5 +72,18 @@ describe('rol de turnos', () => {
     expect(telefonoLegible('+50688881234')).toBe('+50688881234');
     expect(paraWhatsapp('88881234')).toBe('50688881234');
     expect(paraWhatsapp('+15551234567')).toBe('15551234567');
+  });
+  it('día de relevo: AM del que sale y PM del que entra', () => {
+    const ids = (cs: Campamento[], c: Campamento, f: string) => turnosDe(cs, c, f).map(x => x.id).join();
+    const dos = [c1, c2];
+    expect([ids(dos, c1, '2027-01-15'), ids(dos, c1, '2027-01-16'), ids(dos, c2, '2027-01-16'), ids(dos, c2, '2027-01-17')]).toEqual(['am,pm', 'am', 'pm', 'am,pm']);
+    expect(relevo(dos, c1, '2027-01-16', 'pm')?.id).toBe(2);
+    expect(ids([c1, { ...c2, activo: false }], c1, '2027-01-16')).toBe('am,pm');
+    // El que entra dura un solo día; y dos con las mismas fechas no se relevan.
+    const uno = camp(3, '2027-01-16'), otro = camp(4, '2027-01-16');
+    expect([ids([c1, uno], c1, '2027-01-16'), ids([c1, uno], uno, '2027-01-16')]).toEqual(['am', 'pm']);
+    expect(ids([uno, otro], uno, '2027-01-16')).toBe('am,pm');
+    const a = [t(1, '2027-01-16', 'am', 'a'), t(1, '2027-01-16', 'pm', 'a'), t(2, '2027-01-16', 'am', 'a'), t(2, '2027-01-16', 'pm', 'a')];
+    expect(separar(dos, a)).toEqual({ vigentes: [a[0], a[3]], fuera: [a[1], a[2]] });
   });
 });

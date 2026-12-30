@@ -122,8 +122,10 @@ try {
   await foto(p, 'dialogo');
   await p.getByRole('button', { name: 'Listo' }).click();
   assert.equal(bd.turnos_enfermeria.length, 6, 'repite en los 3 días');
-  await turno('9-10 años', '16 de enero', 'AM').click();
-  await p.getByText('A esta hora ya está en 11-12 años').first().waitFor();
+  // El 16 sale 11-12 (AM) y entra 9-10 (PM): un solo turno cada uno.
+  assert.equal(await turno('9-10 años', '16 de enero', 'AM').count(), 0, 'AM es del que sale');
+  assert.equal(await turno('11-12 años', '16 de enero', 'PM').count(), 0, 'PM es del que entra');
+  await turno('9-10 años', '16 de enero', 'PM').click();
   await elegir('Ana');
   await elegir('Carla');
   await p.keyboard.press('Escape');
@@ -137,6 +139,14 @@ try {
   await p.getByRole('button', { name: 'Listo' }).click();
   await p.getByText(/Hay cambios desde la/).waitFor();
   await foto(p, 'cambios');
+  // Pestaña aparte: solo el calendario completo.
+  const [aparte] = await Promise.all([p.context().waitForEvent('page'), p.getByRole('link', { name: /pestaña aparte/ }).click()]);
+  await aparte.locator('.rol-turno').first().waitFor();
+  await aparte.setViewportSize({ width: 1600, height: 900 });
+  assert.equal(await aparte.locator('.rol-campamento').count(), 23, 'todos los campamentos');
+  assert.equal(await aparte.locator('header, select, .pestanas, button, .rol-calendario a').count(), 0, 'sin menú, filtros ni botones');
+  await foto(aparte, 'aparte');
+  await aparte.close();
   await p.getByRole('button', { name: 'Generar PDF', exact: true }).click();
   await p.getByText('v2.pdf').waitFor();
   assert.match(await guardarPdf(p, 'rol-v2'), /v2\.pdf/);
