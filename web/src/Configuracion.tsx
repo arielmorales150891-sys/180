@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { traerTodo } from './paginas';
 import { supabase } from './supabase';
 import { cargarCupos, type Catalogo, type Cupo } from './datos';
 import { colones, mensajeError, type Campamento, type Perfil, type Rol, type Tipo } from './reglas';
@@ -555,8 +556,9 @@ function Temporada({ catalogo }: { catalogo: Catalogo }) {
   const [resultado, setResultado] = useState('');
   const [error, setError] = useState('');
 
-  const cargar = () => supabase.rpc('documentos_guardados').then(({ data, error }) =>
-    error ? setError('No se pudo consultar cuántos documentos hay.') : setRutas(data as string[]));
+  // La función ya devuelve las rutas ordenadas por nombre, que es único.
+  const cargar = () => traerTodo<string>((desde, hasta) => supabase.rpc('documentos_guardados').range(desde, hasta), r => r)
+    .then(setRutas).catch(() => setError('No se pudo consultar cuántos documentos hay.'));
   useEffect(() => { cargar(); }, []);
 
   const ultimoDia = catalogo.campamentos.map(c => c.fecha_fin ?? c.fecha_inicio).filter(Boolean).sort().at(-1) ?? null;

@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import type { Campamento, Costo, Estado, Iglesia, Perfil } from './reglas';
 import { porFecha } from './reglas';
+import { traerTodo } from './paginas';
 import type { RegistroCompleto } from './exportarLista';
 
 export interface Catalogo { iglesias: Iglesia[]; campamentos: Campamento[]; costos: Costo[] }
@@ -29,22 +30,19 @@ export interface FilaLista {
 }
 
 export async function cargarRegistros(): Promise<FilaLista[]> {
-  const { data, error } = await supabase.from('v_registros')
+  return traerTodo<FilaLista>((desde, hasta) => supabase.from('v_registros')
     .select('id,codigo,nombre,apellido,segundo_apellido,tipo,genero,edad,estado,iglesia,iglesia_id,campamento,campamento_id,falta_permiso,falta_cedula')
-    .order('apellido').order('nombre');
-  if (error) throw error;
-  return data as FilaLista[];
+    .order('apellido').order('nombre').order('id').range(desde, hasta), f => f.id);
 }
 
 /** Todos los datos de los registros que la cuenta puede ver (la seguridad de la base filtra por iglesia y campamento). */
 export async function cargarInscritos(): Promise<RegistroCompleto[]> {
-  const { data, error } = await supabase.from('registros').select(
+  return traerTodo<RegistroCompleto>((desde, hasta) => supabase.from('registros').select(
     'id,codigo,iglesia_id,campamento_id,tipo,nombre,apellido,segundo_apellido,genero,fecha_nacimiento,edad,telefono,telefono_de,' +
     'encargado_nombre,cedula,limites_actividades,padecimientos,padecimientos_detalle,alergias,alergias_detalle,' +
     'emergencia1_nombre,emergencia1_telefono,emergencia2_nombre,emergencia2_telefono,autoriza_traslado,' +
-    'retiro1_nombre,retiro1_telefono,retiro2_nombre,retiro2_telefono,estado');
-  if (error) throw error;
-  return data as unknown as RegistroCompleto[];
+    'retiro1_nombre,retiro1_telefono,retiro2_nombre,retiro2_telefono,estado')
+    .order('id').range(desde, hasta), f => f.id);
 }
 
 export interface Cupo { campamento_id: number; cupo: number | null; ocupados: number; disponibles: number | null; en_espera: number | null }
