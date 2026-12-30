@@ -78,6 +78,10 @@ Menú para Admin 180 y Admin Configuración:
   - Cierre de temporada: borra todos los documentos.
   - Las contraseñas se generan en el servidor, se guardan solo como hash y se muestran una única vez, con descarga a Excel.
 
+### Rol de turnos de Enfermería
+
+La cuenta **Admin Enfermería** (rol `enfermeria_admin`, se crea en Configuración → Cuentas) ve lo mismo que Enfermería y además tiene **Rol de turnos**: un calendario con los días de cada campamento y dos turnos por día, AM (7 a. m. a 2 p. m.) y PM (2 p. m. a 8 p. m.). Ahí agrega al personal, asigna turnos y genera el PDF (de todos los campamentos, de uno o de una persona) para compartirlo. Cada PDF lleva número de versión; si el rol cambia, la app avisa y al generarlo de nuevo sube la versión. Nadie más ve el rol; la cuenta de Enfermería de siempre no cambia.
+
 Enfermería y las cuentas de iglesia no ven el panel. La base de datos también lo impide: los pagos y las funciones de cuentas están restringidos por rol.
 
 Fechas 2027 cargadas (la edad se calcula a la fecha de inicio): 17-19 años 8–10 ene · 13-14 años 11–13 ene · 11-12 años 14–16 ene · 9-10 años 16–17 ene · 6-8 años 18 ene · 15-16 años 19–21 ene · 20-25 años 22–24 ene · Obreros y pastores 25–29 ene.

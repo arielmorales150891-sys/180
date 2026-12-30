@@ -532,6 +532,45 @@ select pg_temp.ok(pg_temp.cuenta('select * from metas') = 0 and pg_temp.filas('d
 select pg_temp.como('00000000-0000-4000-8000-000000000010');
 select pg_temp.ok(pg_temp.cuenta('select * from metas') = 0, 'director no ve metas');
 
+-- ── Admin Enfermería: rol de turnos ──
+select pg_temp.sistema();
+update campamentos set fecha_inicio = '2027-01-18', fecha_fin = '2027-01-18' where nombre = '6-8 años';
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-000000000012', 'prueba-enfadmin@test.invalid');
+insert into public.perfiles (user_id, usuario, rol) values ('00000000-0000-4000-8000-000000000012', 'prueba.enfadmin', 'enfermeria_admin');
+select pg_temp.falla('insert into public.perfiles (user_id, usuario, rol, iglesia_id) values (''00000000-0000-4000-8000-000000000007'', ''prueba.enf.mal'', ''enfermeria_admin'', 1)', 'Admin Enfermería no tiene iglesia');
+create temp table notas_total as select count(*) as n from notas_enfermeria;
+grant select on notas_total to authenticated;
+select pg_temp.como('00000000-0000-4000-8000-000000000012');
+select pg_temp.ok(pg_temp.cuenta('select * from registros') = (select sum(n) from conteo), 'Admin Enfermería ve los registros como Enfermería');
+select pg_temp.ok(pg_temp.cuenta('select * from notas_enfermeria') = (select n from notas_total), 'Admin Enfermería ve las notas');
+select pg_temp.ok(pg_temp.filas('update registros set nombre = ''X''') = 0 and pg_temp.filas('delete from registros') = 0 and pg_temp.cuenta('select * from pagos') = 0, 'Admin Enfermería no edita registros ni ve pagos');
+select pg_temp.ok(pg_temp.filas('insert into personal_enfermeria (id, nombre, puesto) values (''30000000-0000-4000-8000-000000000001'', ''  Ana   Mora '', '' '')') = 1, 'agrega personal');
+select pg_temp.ok((select nombre = 'Ana Mora' and puesto is null from personal_enfermeria), 'limpia los datos del personal');
+select pg_temp.falla('insert into personal_enfermeria (nombre) values (''ana mora'')', 'no repite personal');
+select pg_temp.falla('insert into personal_enfermeria (nombre) values (''  '')', 'el personal lleva nombre');
+select pg_temp.ok(pg_temp.filas('insert into turnos_enfermeria (campamento_id, fecha, turno, personal_id) values ((select id from campamentos where nombre = ''6-8 años''), (select fecha_inicio from campamentos where nombre = ''6-8 años''), ''am'', ''30000000-0000-4000-8000-000000000001'')') = 1, 'asigna un turno');
+select pg_temp.ok(pg_temp.filas('insert into turnos_enfermeria (campamento_id, fecha, turno, personal_id) values ((select id from campamentos where nombre = ''6-8 años''), (select fecha_inicio from campamentos where nombre = ''6-8 años''), ''pm'', ''30000000-0000-4000-8000-000000000001'')') = 1, 'asigna el otro turno');
+select pg_temp.falla('insert into turnos_enfermeria (campamento_id, fecha, turno, personal_id) values ((select id from campamentos where nombre = ''6-8 años''), (select fecha_inicio from campamentos where nombre = ''6-8 años''), ''am'', ''30000000-0000-4000-8000-000000000001'')', 'no repite la asignación');
+select pg_temp.falla('insert into turnos_enfermeria (campamento_id, fecha, turno, personal_id) values ((select id from campamentos where nombre = ''6-8 años''), (select fecha_inicio from campamentos where nombre = ''6-8 años''), ''noche'', ''30000000-0000-4000-8000-000000000001'')', 'solo AM y PM');
+select pg_temp.falla('insert into turnos_enfermeria (campamento_id, fecha, turno, personal_id) values ((select id from campamentos where nombre = ''6-8 años''), (select fecha_inicio from campamentos where nombre = ''6-8 años'') - 1, ''am'', ''30000000-0000-4000-8000-000000000001'')', 'solo días del campamento');
+select pg_temp.ok(pg_temp.filas('insert into rol_enfermeria_versiones (numero, contenido) values (1, ''x'')') = 1, 'guarda la versión del PDF');
+select pg_temp.ok(pg_temp.filas('update rol_enfermeria_versiones set contenido = ''y''') = 0, 'las versiones no se cambian');
+select pg_temp.como('00000000-0000-4000-8000-000000000006');
+select pg_temp.ok(pg_temp.cuenta('select * from personal_enfermeria') = 0 and pg_temp.cuenta('select * from turnos_enfermeria') = 0 and pg_temp.cuenta('select * from rol_enfermeria_versiones') = 0, 'Enfermería no ve el rol de turnos');
+select pg_temp.falla('insert into personal_enfermeria (nombre) values (''Otra'')', 'Enfermería no agrega personal');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
+select pg_temp.ok(pg_temp.cuenta('select * from personal_enfermeria') = 0 and pg_temp.cuenta('select * from turnos_enfermeria') = 0 and pg_temp.cuenta('select * from rol_enfermeria_versiones') = 0, 'una iglesia no ve el rol de turnos');
+select pg_temp.falla('insert into personal_enfermeria (nombre) values (''Otra'')', 'una iglesia no agrega personal');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.cuenta('select * from personal_enfermeria') = 0 and pg_temp.cuenta('select * from turnos_enfermeria') = 0 and pg_temp.cuenta('select * from rol_enfermeria_versiones') = 0, 'Admin Configuración no ve el rol de turnos');
+select pg_temp.falla('insert into personal_enfermeria (nombre) values (''Otra'')', 'Admin Configuración no agrega personal');
+select pg_temp.como('00000000-0000-4000-8000-000000000010');
+select pg_temp.ok(pg_temp.cuenta('select * from personal_enfermeria') = 0 and pg_temp.cuenta('select * from turnos_enfermeria') = 0 and pg_temp.cuenta('select * from rol_enfermeria_versiones') = 0, 'un director no ve el rol de turnos');
+select pg_temp.falla('insert into personal_enfermeria (nombre) values (''Otra'')', 'un director no agrega personal');
+select pg_temp.como('00000000-0000-4000-8000-000000000012');
+select pg_temp.ok(pg_temp.filas('delete from personal_enfermeria') = 1, 'elimina personal');
+select pg_temp.ok(pg_temp.cuenta('select * from turnos_enfermeria') = 0, 'al eliminar a alguien se quitan sus turnos');
+
 select pg_temp.sistema();
 select 'TODAS LAS PRUEBAS PASARON' as resultado;
 rollback;

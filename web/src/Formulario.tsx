@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
 import { Campo, IconoEnfermeria, ListaEditable, Opciones, SI_NO, Texto } from './controles';
 import {
-  aFila, campamentosElegibles, camposVisibles, colones, correccionCerrada, costo, desdeFila, DUENOS_TELEFONO, edadEn, esAdmin, fechaISO, fechaReferencia, inscripcionCerrada,
+  aFila, campamentosElegibles, camposVisibles, colones, correccionCerrada, costo, desdeFila, DUENOS_TELEFONO, edadEn, esAdmin, esEnfermeria, fechaISO, fechaReferencia, inscripcionCerrada,
   OTRA_PERSONA, fichaVacia, fueraDeRango, mensajeError, puedeEliminar, puedeEscribir, tiposDisponibles, validar,
   type Campamento, type Estado, type Ficha, type Fila, type Perfil, type Tipo,
 } from './reglas';
 import { cargarCupos, type Catalogo, type Cupo } from './datos';
 import { Documento, docVacio, type EstadoDoc } from './Adjunto';
 import { borrar, CLASES, mensajeSubida, subir, type Clase, type Columna } from './documentos';
-import { compartirImagen, fichaPng } from './fichaImagen';
+import { compartirArchivo, fichaPng } from './fichaImagen';
 import { NotasEnfermeria, notaVacia, type Nota } from './NotasEnfermeria';
 
 const fechaLarga = (iso: string) => { const [a, m, d] = iso.split('-').map(Number); return `${d} de ${MESES[m - 1]} de ${a}`; };
@@ -212,8 +212,8 @@ export function Formulario({ perfil, catalogo, recargar, registroId, alTerminar 
   );
 
   const nombreIglesia = catalogo.iglesias.find(i => i.id === ficha.iglesia_id)?.nombre;
-  const esEnfermeria = perfil.rol === 'enfermeria';
-  const sinCosto = esEnfermeria || perfil.rol === 'director';
+  const enfermeria = esEnfermeria(perfil.rol);
+  const sinCosto = enfermeria || perfil.rol === 'director';
   const admin = esAdmin(perfil.rol);
 
   async function exportarFicha() {
@@ -244,7 +244,7 @@ export function Formulario({ perfil, catalogo, recargar, registroId, alTerminar 
           ...(nota.texto.trim() ? [{ titulo: 'Notas de Enfermería', filas: [['', nota.texto.trim()] as [string, string]] }] : []),
         ],
       });
-      await compartirImagen(blob, `Ficha ${original?.codigo ?? nombre}.png`, `Ficha de ${nombre}`);
+      await compartirArchivo(blob, `Ficha ${original?.codigo ?? nombre}.png`, `Ficha de ${nombre}`);
     } catch { setFalla('No se pudo crear la imagen de la ficha.'); }
   }
   const cantidadErrores = Object.keys(errores).length;
@@ -258,7 +258,7 @@ export function Formulario({ perfil, catalogo, recargar, registroId, alTerminar 
           <p className="sello">{registroId ? `Registro ${original?.codigo ?? ''}` : 'Nuevo registro'}</p>
           <div className="titulo-con-accion">
             <h2>{registroId ? `${ficha.nombre} ${ficha.apellido}` : 'Inscribir a una persona'}</h2>
-            {esEnfermeria && registroId && <button type="button" className="primario naranja chico" onClick={exportarFicha}>Exportar imagen</button>}
+            {enfermeria && registroId && <button type="button" className="primario naranja chico" onClick={exportarFicha}>Exportar imagen</button>}
           </div>
         </div>
         {precio !== null && !sinCosto && <p className="costo">Costo <strong>{colones(precio)}</strong></p>}
@@ -420,7 +420,7 @@ export function Formulario({ perfil, catalogo, recargar, registroId, alTerminar 
           cambiar={cambiar('limites_actividades')} ejemplo="correr, nadar" unidad={['actividad', 'actividades']} error={e.limites_actividades} deshabilitado={soloLectura} />
       </fieldset>
 
-      {esEnfermeria && registroId && <NotasEnfermeria registroId={registroId} nota={nota} cambiar={setNota} />}
+      {enfermeria && registroId && <NotasEnfermeria registroId={registroId} nota={nota} cambiar={setNota} />}
 
       <fieldset className="seccion" disabled={soloLectura}>
         <legend>Contactos de emergencia</legend>

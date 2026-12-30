@@ -26,7 +26,7 @@ function partir(ctx: CanvasRenderingContext2D, texto: string, ancho: number): st
 
 /** Dibuja la ficha. Con `ctx` nulo solo mide la altura necesaria. */
 /** Logo cargado de /public y pintado de blanco (se usa su transparencia como máscara). */
-async function logoBlanco(archivo: string): Promise<HTMLCanvasElement | null> {
+export async function logoBlanco(archivo: string): Promise<HTMLCanvasElement | null> {
   const img = new Image();
   img.src = import.meta.env.BASE_URL + archivo;
   try { await img.decode(); } catch { return null; }
@@ -96,9 +96,9 @@ export async function fichaPng(d: DatosFicha): Promise<Blob> {
   return new Promise((ok, mal) => lienzo.toBlob(b => b ? ok(b) : mal(new Error('No se pudo crear la imagen')), 'image/png'));
 }
 
-/** Abre el menú de compartir del celular (WhatsApp, etc.) o, si no hay, descarga la imagen. */
-export async function compartirImagen(blob: Blob, nombreArchivo: string, titulo: string) {
-  const archivo = new File([blob], nombreArchivo, { type: 'image/png' });
+/** Abre el menú de compartir del celular (WhatsApp, etc.) o, si no hay, descarga el archivo. */
+export async function compartirArchivo(blob: Blob, nombreArchivo: string, titulo: string) {
+  const archivo = new File([blob], nombreArchivo, { type: blob.type });
   if (navigator.canShare?.({ files: [archivo] })) {
     try { await navigator.share({ files: [archivo], title: titulo }); return; }
     catch (e) { if ((e as Error).name === 'AbortError') return; }
