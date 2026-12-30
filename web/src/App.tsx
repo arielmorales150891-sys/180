@@ -60,6 +60,9 @@ export function App() {
       .catch(() => setFalla('No se pudo cargar la información. Revisa tu conexión y recarga la página.'));
   }, [userId]);
   const recargarCatalogo = useCallback(() => cargarCatalogo().then(setCatalogo), []);
+  // La inscripción se puede cerrar sola al llenarse el cupo: al navegar se vuelve a leer el estado de los campamentos.
+  const catalogoListo = !!catalogo;
+  useEffect(() => { if (catalogoListo) recargarCatalogo().catch(() => {}); }, [completa]);
   // Contador de advertencias pendientes en el menú (se actualiza al navegar).
   const esAdminPerfil = !!perfil && esAdmin(perfil.rol);
   const contar = useCallback(() => {
@@ -101,8 +104,8 @@ export function App() {
 
   let contenido;
   if (soloGrupal || ruta === '/obreros') contenido = <Grupal perfil={perfil} catalogo={catalogo} />;
-  else if (ruta === '/nuevo') contenido = <Formulario key="nuevo" perfil={perfil} catalogo={catalogo} alTerminar={() => ir('/')} />;
-  else if (ruta.startsWith('/registro/')) contenido = <Formulario key={ruta} perfil={perfil} catalogo={catalogo} registroId={ruta.slice(10)} alTerminar={() => history.length > 1 ? history.back() : ir('/')} />;
+  else if (ruta === '/nuevo') contenido = <Formulario key="nuevo" perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} alTerminar={() => ir('/')} />;
+  else if (ruta.startsWith('/registro/')) contenido = <Formulario key={ruta} perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} registroId={ruta.slice(10)} alTerminar={() => history.length > 1 ? history.back() : ir('/')} />;
   else if (admin && ruta === '/asistencia') contenido = <Asistencia key={completa} catalogo={catalogo} iglesiaId={pIglesia} ir={ir} />;
   else if (admin && ruta === '/finanzas') contenido = <Finanzas key={completa} catalogo={catalogo} iglesiaId={pIglesia} ampliada={ampliada} ir={ir} />;
   else if (admin && ruta === '/advertencias') contenido = <Advertencias catalogo={catalogo} abrir={id => ir('/registro/' + id)} alCambiar={contar} />;

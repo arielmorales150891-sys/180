@@ -25,7 +25,7 @@ export function DetalleCampamentos({ campamentos, elegido }: { campamentos: Camp
             <div className="detalle-cifra">
               {!cupos ? <span className="detalle-numero">…</span>
                 : k?.cupo == null ? <><span className="detalle-numero sin-limite">Sin límite</span><span className="detalle-etiqueta">{k?.ocupados ?? 0} {(k?.ocupados ?? 0) === 1 ? 'inscrito' : 'inscritos'}</span></>
-                : <><span className="detalle-numero">{k.disponibles}</span><span className="detalle-etiqueta">{lleno ? 'cupo lleno · nuevos van a lista de espera' : <>{k.disponibles === 1 ? 'cupo disponible' : 'cupos disponibles'} de {k.cupo}</>}</span></>}
+                : <><span className="detalle-numero">{k.disponibles}</span><span className="detalle-etiqueta">{lleno ? cerrada ? 'cupo lleno' : 'cupo lleno · nuevos van a lista de espera' : <>{k.disponibles === 1 ? 'cupo disponible' : 'cupos disponibles'} de {k.cupo}</>}</span></>}
             </div>
             {k?.cupo != null && cupos && <span className="detalle-barra" aria-hidden="true"><span style={{ width: Math.min(100, Math.round(k.ocupados / Math.max(1, k.cupo) * 100)) + '%' }} /></span>}
             <span className="detalle-fechas">{rangoFechas(c.fecha_inicio, c.fecha_fin)}</span>
