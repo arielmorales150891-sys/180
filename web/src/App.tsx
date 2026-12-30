@@ -91,12 +91,13 @@ export function App() {
   const alcance = [iglesia, campamento?.nombre].filter(Boolean).join(' · ') || 'Todas las iglesias';
   const admin = esAdmin(perfil.rol);
   const config = perfil.rol === 'admin_config';
-  const ampliada = admin && params.get('ampliada') === '1';
   const pIglesia = numero(params.get('iglesia')), pCampamento = numero(params.get('campamento'));
 
   const enfermeria = esEnfermeria(perfil.rol);
   const director = perfil.rol === 'director';
   const verRol = (enfermeria || admin || director) && ruta === '/rol';
+  // Pestaña aparte, sin menú: Finanzas y el calendario de Enfermería.
+  const ampliada = (admin || verRol) && params.get('ampliada') === '1';
   const menu: [string, string][] = admin ? [
     ['/asistencia', 'Asistencia'], ['/', 'Campistas'], ['/advertencias', 'Advertencias'], ['/espera', 'Lista de espera'], ['/metas', 'Metas'],
     ['/finanzas', 'Finanzas'], ['/pago', 'Registrar pago'],
@@ -107,7 +108,7 @@ export function App() {
   const activo = (r: string) => r === '/' ? ruta === '/' || ruta === '/campistas' || ruta.startsWith('/registro') || ruta === '/nuevo' : ruta === r;
 
   let contenido;
-  if (verRol) contenido = <RolEnfermeria catalogo={catalogo} editar={perfil.rol === 'enfermeria_admin'} soloCampamento={director ? perfil.campamento_id : null} />;
+  if (verRol) contenido = <RolEnfermeria catalogo={catalogo} editar={perfil.rol === 'enfermeria_admin' && !ampliada} soloCalendario={ampliada} soloCampamento={director ? perfil.campamento_id : null} />;
   else if (soloGrupal || ruta === '/obreros') contenido = <Grupal perfil={perfil} catalogo={catalogo} />;
   else if (ruta === '/nuevo') contenido = <Formulario key="nuevo" perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} alTerminar={() => ir('/')} />;
   else if (ruta.startsWith('/registro/')) contenido = <Formulario key={ruta} perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} registroId={ruta.slice(10)} alTerminar={() => history.length > 1 ? history.back() : ir('/')} />;

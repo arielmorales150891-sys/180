@@ -60,6 +60,20 @@ export function diasDe(c: Campamento): string[] {
 export const conFechas = (campamentos: Campamento[]) => campamentos.filter(c => c.activo && c.fecha_inicio)
   .sort((a, b) => a.fecha_inicio! < b.fecha_inicio! ? -1 : a.fecha_inicio! > b.fecha_inicio! ? 1 : porFecha(a, b));
 
+const finDe = (c: Campamento) => diasDe(c).at(-1)!;
+/**
+ * Día de relevo: si un campamento sale el mismo día que otro entra, AM es del que sale y PM del que entra.
+ * Devuelve el campamento que tiene ese turno en lugar de `c`, si lo hay.
+ */
+export function relevo(campamentos: Campamento[], c: Campamento, fecha: string, turno: Turno): Campamento | undefined {
+  // `a` termina ese día y `b` empieza ese día; dos campamentos con las mismas fechas no se relevan.
+  const releva = (a: Campamento, b: Campamento) => a.id !== b.id && finDe(a) === fecha && b.fecha_inicio === fecha
+    && (a.fecha_inicio! < fecha || finDe(b) > fecha);
+  return conFechas(campamentos).find(o => turno === 'am' ? releva(o, c) : releva(c, o));
+}
+/** Turnos que le tocan a un campamento en un día. */
+export const turnosDe = (campamentos: Campamento[], c: Campamento, fecha: string) => TURNOS.filter(t => !relevo(campamentos, c, fecha, t.id));
+
 /** Semanas (lunes a domingo) en las que hay campamento, con los campamentos de cada día. */
 export function semanas(campamentos: Campamento[]): { fecha: string; campamentos: Campamento[] }[][] {
   const porDia = new Map<string, Campamento[]>();
@@ -76,10 +90,10 @@ export const personasDe = (personal: Persona[], asignaciones: Asignacion[], camp
   personal.filter(p => asignaciones.some(a => a.personal_id === p.id && mismoTurno(a, campamentoId, fecha, turno)))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
-/** Asignaciones de días que ya no son del campamento (cambiaron las fechas) o de campamentos sin fecha o inactivos. */
+/** Asignaciones de días o turnos que ya no son del campamento (cambiaron las fechas) o de campamentos sin fecha o inactivos. */
 export function separar(campamentos: Campamento[], asignaciones: Asignacion[]): { vigentes: Asignacion[]; fuera: Asignacion[] } {
-  const validos = new Set(conFechas(campamentos).flatMap(c => diasDe(c).map(d => `${c.id}|${d}`)));
-  const vigente = (a: Asignacion) => validos.has(`${a.campamento_id}|${a.fecha}`);
+  const validos = new Set(conFechas(campamentos).flatMap(c => diasDe(c).flatMap(d => turnosDe(campamentos, c, d).map(t => `${c.id}|${d}|${t.id}`))));
+  const vigente = (a: Asignacion) => validos.has(`${a.campamento_id}|${a.fecha}|${a.turno}`);
   return { vigentes: asignaciones.filter(vigente), fuera: asignaciones.filter(a => !vigente(a)) };
 }
 
@@ -108,6 +122,7 @@ export function carga(asignaciones: Asignacion[], horarios: Horario[], personaId
 /** Lo que dice el rol, en un texto comparable: si cambia, el PDF anterior quedó desactualizado. El horario va solo si no es el de siempre. */
 export function contenidoRol(campamentos: Campamento[], personal: Persona[], asignaciones: Asignacion[], horarios: Horario[] = []): string {
   return JSON.stringify(conFechas(campamentos).map(c => [c.nombre, diasDe(c).map(d => [d, ...TURNOS.map(t => {
+    if (relevo(campamentos, c, d, t.id)) return null;
     const h = horasDe(horarios, t.id, c.id, d);
     return [...personasDe(personal, asignaciones, c.id, d, t.id).map(p => p.puesto ? `${p.nombre} (${p.puesto})` : p.nombre),
       ...(mismasHoras(h, HORAS_BASE[t.id]) ? [] : [`@${h.inicio}-${h.fin}`])];
