@@ -9,6 +9,10 @@ export const TURNOS: { id: Turno; nombre: string; horario: string; horas: number
   { id: 'pm', nombre: 'PM', horario: '2:00 p. m. a 8:00 p. m.', horas: 6 },
 ];
 
+/** Un color por campamento, en orden de fecha (los mismos en la pantalla y en el PDF). */
+export const COLORES = ['#d9480f', '#1c7ed6', '#2f9e44', '#9c36b5', '#b7860b', '#0c8599', '#c2255c', '#495057'];
+export const colorDe = (campamentos: Campamento[], id: number) => COLORES[Math.max(0, conFechas(campamentos).findIndex(c => c.id === id)) % COLORES.length];
+
 export function sumarDias(iso: string, n: number): string {
   const d = new Date(iso + 'T12:00:00Z');
   d.setUTCDate(d.getUTCDate() + n);

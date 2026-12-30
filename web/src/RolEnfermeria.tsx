@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { supabase } from './supabase';
 import type { Catalogo } from './datos';
 import { rangoFechas } from './config';
@@ -6,11 +6,12 @@ import { compartirArchivo } from './fichaImagen';
 import { traerTodo } from './paginas';
 import { mensajeError, type Campamento } from './reglas';
 import {
-  carga, choques, conFechas, contenidoRol, diaLargo, diasDe, mismoTurno, personasDe, semanas, separar, TURNOS,
+  carga, choques, colorDe, conFechas, contenidoRol, diaLargo, diasDe, mismoTurno, personasDe, semanas, separar, TURNOS,
   type Asignacion, type Persona, type Turno,
 } from './rol';
 
-// Rol de turnos de Enfermería (solo Admin Enfermería): calendario por campamento, personal y PDF para compartir.
+// Rol de turnos de Enfermería: calendario por campamento, vista por persona y PDF.
+// Admin Enfermería lo edita (turnos y personal); Enfermería solo lo consulta.
 
 interface Version { numero: number; contenido: string; generado_en: string }
 interface Datos { personal: Persona[]; asignaciones: Asignacion[]; version: Version | null }
@@ -34,10 +35,11 @@ async function cargarDatos(): Promise<Datos> {
   return { personal: p.data as Persona[], asignaciones, version: v.data as Version | null };
 }
 
-export function RolEnfermeria({ catalogo }: { catalogo: Catalogo }) {
+export function RolEnfermeria({ catalogo, editar }: { catalogo: Catalogo; editar: boolean }) {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [vista, setVista] = useState<'calendario' | 'personal'>('calendario');
   const [elegido, setElegido] = useState<number | 'todos'>('todos');
+  const [personaId, setPersonaId] = useState('');
   const [celda, setCelda] = useState<Celda | null>(null);
   const [listo, setListo] = useState<Listo | null>(null);
   const [generando, setGenerando] = useState(false);
@@ -54,29 +56,40 @@ export function RolEnfermeria({ catalogo }: { catalogo: Catalogo }) {
 
   if (!datos) return error ? <p className="resumen-errores" role="alert">{error}</p> : <p className="cargando">Cargando…</p>;
   const { personal, version } = datos;
-  const desactualizado = !!version && version.contenido !== contenido;
+  const persona = personal.find(p => p.id === personaId);
+  const desactualizado = editar && !!version && version.contenido !== contenido;
   const vacios = visibles.reduce((n, c) => n + diasDe(c).reduce((m, f) => m + TURNOS.filter(t => !vigentes.some(a => mismoTurno(a, c.id, f, t.id))).length, 0), 0);
-  const color = (c: Campamento) => 'color-' + todos.findIndex(x => x.id === c.id) % 8;
+  const color = (c: Campamento) => ({ '--camp': colorDe(todos, c.id) }) as CSSProperties;
+  const enVista = vigentes.filter(a => visibles.some(c => c.id === a.campamento_id));
+  // Con una persona elegida, el calendario muestra solo sus turnos.
+  const deLaPersona = (campamentoId: number, fecha: string, turno: Turno) => !persona || personasDe([persona], enVista, campamentoId, fecha, turno).length > 0;
+  const resumen = persona && { ...carga(enVista, persona.id), campamentos: new Set(enVista.filter(a => a.personal_id === persona.id).map(a => a.campamento_id)).size };
+  const filtro = [elegido === 'todos' ? '' : visibles[0]?.nombre, persona?.nombre].filter(Boolean).join(' · ');
 
-  /** Genera el PDF con lo que está guardado en este momento. Si el rol cambió, lleva una versión nueva. */
-  async function generar(persona?: Persona) {
+  /**
+   * Genera el PDF con lo que está guardado en este momento: del campamento elegido (o todos) y de una persona, de todo
+   * el equipo o con una hoja por persona. Si el rol cambió y quien lo genera es Admin Enfermería, lleva una versión nueva;
+   * Enfermería no crea versiones: si hay cambios sin versión, el PDF lleva la fecha de consulta.
+   */
+  async function generar(de: { personas?: Persona[]; campamentos: Campamento[]; nombre: string }) {
     setGenerando(true); setError(''); setListo(null);
     try {
       const d = await recargar();
       const actuales = separar(catalogo.campamentos, d.asignaciones).vigentes;
       const texto = contenidoRol(todos, d.personal, actuales);
       let v = d.version;
-      if (v?.contenido !== texto) {
+      if (editar && v?.contenido !== texto) {
         const r = await supabase.from('rol_enfermeria_versiones').insert({ numero: (v?.numero ?? 0) + 1, contenido: texto }).select('numero,contenido,generado_en').single();
         if (r.error) throw r.error;
         v = r.data as Version;
         setDatos({ ...d, version: v });
       }
-      const quien = persona && (d.personal.find(p => p.id === persona.id) ?? persona);
       const { rolPdf } = await import('./rolPdf');
-      const blob = await rolPdf({ campamentos: quien ? todos : visibles, personal: d.personal, asignaciones: actuales, version: v.numero, generadoEn: v.generado_en, persona: quien });
-      const de = quien ? ` - ${quien.nombre}` : elegido === 'todos' ? '' : ` - ${visibles[0]?.nombre ?? ''}`;
-      setListo({ url: URL.createObjectURL(blob), blob, archivo: `Rol de Enfermería${de} v${v.numero}.pdf`, titulo: `Rol de Enfermería${de}`, contenido: texto });
+      const blob = await rolPdf({ todos, campamentos: de.campamentos, personal: d.personal, asignaciones: actuales,
+        version: v?.contenido === texto ? v.numero : null, generadoEn: v?.contenido === texto ? v.generado_en : new Date().toISOString(),
+        personas: de.personas && d.personal.filter(p => de.personas!.some(x => x.id === p.id)) });
+      const titulo = `Rol de Enfermería${de.nombre && ` - ${de.nombre}`}`;
+      setListo({ url: URL.createObjectURL(blob), blob, archivo: `${titulo}${v?.contenido === texto ? ` v${v.numero}` : ''}.pdf`, titulo, contenido: texto });
     } catch { setError('No se pudo generar el PDF. Revisa tu conexión e intenta de nuevo.'); }
     finally { setGenerando(false); }
   }
@@ -112,13 +125,11 @@ export function RolEnfermeria({ catalogo }: { catalogo: Catalogo }) {
     <section className="panel rol">
       <div className="lista-encabezado">
         <h2>Rol de turnos</h2>
-        <button className="primario" disabled={generando || !visibles.length} onClick={() => generar()}>
-          {generando ? 'Generando…' : `${version ? 'Volver a generar' : 'Generar'} PDF${elegido === 'todos' ? '' : ` de ${visibles[0]?.nombre}`}`}</button>
       </div>
-      <p className="ayuda">Turno <strong>AM</strong>: 7 a. m. a 2 p. m. · Turno <strong>PM</strong>: 2 p. m. a 8 p. m. Toca un turno para asignar personas; se guarda al instante.</p>
+      <p className="ayuda">Turno <strong>AM</strong>: 7 a. m. a 2 p. m. · Turno <strong>PM</strong>: 2 p. m. a 8 p. m.{editar && ' Toca un turno para asignar personas; se guarda al instante.'}</p>
       {error && <p className="resumen-errores" role="alert">{error}</p>}
       {desactualizado && <p className="aviso-edad" role="status">⚠ Hay cambios desde la <strong>versión {version.numero}</strong> del PDF. Vuelve a generarlo y compártelo para que el equipo tenga el rol actual.</p>}
-      {version && !desactualizado && !listo && <p className="ayuda">El PDF versión {version.numero} está al día.</p>}
+      {editar && version && !desactualizado && !listo && <p className="ayuda">El PDF versión {version.numero} está al día.</p>}
       {listo && (
         <div className={'tarjeta rol-listo' + (listo.contenido !== contenido ? ' viejo' : '')} role="status">
           <span><strong>{listo.archivo}</strong>{listo.contenido !== contenido ? ' · quedó desactualizado, genera uno nuevo' : ' · listo'}</span>
@@ -129,49 +140,83 @@ export function RolEnfermeria({ catalogo }: { catalogo: Catalogo }) {
           </div>
         </div>
       )}
-      {fuera.length > 0 && (
+      {editar && fuera.length > 0 && (
         <p className="aviso-edad">Hay {fuera.length} {fuera.length === 1 ? 'asignación' : 'asignaciones'} en días que ya no son de campamento ({[...new Set(fuera.map(a => diaLargo(a.fecha)))].join(', ')}). No salen en el calendario ni en el PDF. <button className="enlace" onClick={quitarFuera}>Quitar</button></p>
       )}
 
-      <div className="segmentos" role="group" aria-label="Vista">
+      {editar && <div className="segmentos" role="group" aria-label="Vista">
         <button className={vista === 'calendario' ? 'activa' : ''} aria-pressed={vista === 'calendario'} onClick={() => setVista('calendario')}>Calendario</button>
         <button className={vista === 'personal' ? 'activa' : ''} aria-pressed={vista === 'personal'} onClick={() => setVista('personal')}>Personal <span className="contador">{personal.length}</span></button>
-      </div>
+      </div>}
 
-      {vista === 'personal' ? <Personal personal={personal} vigentes={vigentes} recargar={recargar} generar={generar} generando={generando} /> : (
+      {vista === 'personal' ? <Personal personal={personal} vigentes={vigentes} recargar={recargar} generar={p => generar({ personas: [p], campamentos: todos, nombre: p.nombre })} generando={generando} /> : (
         <>
+          <div className="tarjeta rol-reporte">
+            <div className="campo"><label htmlFor="rol-persona">Ver las asignaciones de</label>
+              <select id="rol-persona" value={persona ? personaId : ''} onChange={e => setPersonaId(e.target.value)}>
+                <option value="">Todo el equipo</option>
+                {personal.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </select></div>
+            <div className="campo"><label htmlFor="rol-campamento">Campamento</label>
+              <select id="rol-campamento" value={elegido} onChange={e => setElegido(e.target.value === 'todos' ? 'todos' : Number(e.target.value))}>
+                <option value="todos">Todos los campamentos</option>
+                {todos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </select></div>
+            <div className="acciones">
+              <button className="primario" disabled={generando || !visibles.length} onClick={() => generar({ personas: persona && [persona], campamentos: visibles, nombre: filtro.replace(' · ', ' - ') })}>
+                {generando ? 'Generando…' : `Generar PDF${filtro ? ` de ${filtro}` : ''}`}</button>
+              {!persona && enVista.length > 0 && <button className="secundario" disabled={generando}
+                onClick={() => generar({ personas: personal.filter(p => carga(enVista, p.id).turnos), campamentos: visibles, nombre: [filtro, 'por persona'].filter(Boolean).join(' - ') })}>PDF con una hoja por persona</button>}
+            </div>
+          </div>
+          {persona && resumen && (
+            <div className="rol-resumen" role="status">
+              <div><h3>{persona.nombre}</h3>{persona.puesto && <span>{persona.puesto}</span>}</div>
+              <ul>
+                <li><b>{resumen.turnos}</b> {resumen.turnos === 1 ? 'turno' : 'turnos'}</li><li><b>{resumen.horas}</b> horas</li>
+                <li><b>{resumen.campamentos}</b> {resumen.campamentos === 1 ? 'campamento' : 'campamentos'}</li>
+              </ul>
+            </div>
+          )}
           <nav className="pestanas" aria-label="Campamentos">
             <button className={elegido === 'todos' ? 'activa' : ''} onClick={() => setElegido('todos')}>Todos</button>
-            {todos.map(c => <button key={c.id} className={elegido === c.id ? 'activa' : ''} onClick={() => setElegido(c.id)}><span className={'rol-punto ' + color(c)} />{c.nombre}</button>)}
+            {todos.map(c => <button key={c.id} className={elegido === c.id ? 'activa' : ''} onClick={() => setElegido(c.id)}><span className="rol-punto" style={color(c)} />{c.nombre}</button>)}
           </nav>
-          {!personal.length && <p className="aviso-edad">Primero agrega al personal de Enfermería. <button className="enlace" onClick={() => setVista('personal')}>Agregar personal</button></p>}
+          {!personal.length && !editar && <p className="vacio">Todavía no hay turnos asignados.</p>}
+          {!personal.length && editar && <p className="aviso-edad">Primero agrega al personal de Enfermería. <button className="enlace" onClick={() => setVista('personal')}>Agregar personal</button></p>}
           {!todos.length && <p className="vacio">Ningún campamento tiene fechas todavía.</p>}
-          {visibles.length > 0 && <p className="ayuda">{elegido !== 'todos' && <>{mayuscula(rangoFechas(visibles[0].fecha_inicio, visibles[0].fecha_fin))}. </>}{vacios ? `${vacios} ${vacios === 1 ? 'turno' : 'turnos'} sin asignar.` : '✓ Todos los turnos tienen a alguien.'}</p>}
-          <div className="rol-calendario">
+          {visibles.length > 0 && !persona && <p className="ayuda">{elegido !== 'todos' && <>{mayuscula(rangoFechas(visibles[0].fecha_inicio, visibles[0].fecha_fin))}. </>}{vacios ? `${vacios} ${vacios === 1 ? 'turno' : 'turnos'} sin asignar.` : '✓ Todos los turnos tienen a alguien.'}</p>}
+          {persona && !resumen?.turnos && <p className="vacio">{persona.nombre} no tiene turnos{elegido === 'todos' ? '' : ' en este campamento'}.</p>}
+          <div className={'rol-calendario' + (persona ? ' de-persona' : '')}>
             <div className="rol-semana rol-titulos" aria-hidden="true">{SEMANA.map(d => <span key={d}>{d}</span>)}</div>
             {semanas(visibles).map(s => (
               <div className="rol-semana" key={s[0].fecha}>
-                {s.map(d => (
-                  <div key={d.fecha} className={'rol-dia' + (d.campamentos.length ? '' : ' libre')}>
-                    <span className="rol-fecha"><b>{Number(d.fecha.slice(8))} <small>{diaLargo(d.fecha).split(' ')[3].slice(0, 3)}</small></b><span>{mayuscula(diaLargo(d.fecha))}</span></span>
-                    {d.campamentos.map(c => (
-                      <div key={c.id} className={'rol-campamento ' + color(c)}>
-                        <strong>{c.nombre}</strong>
-                        {TURNOS.map(t => {
-                          const quienes = personasDe(personal, vigentes, c.id, d.fecha, t.id);
-                          return (
-                            <button key={t.id} className={'rol-turno' + (quienes.length ? '' : ' vacio-turno')} onClick={() => setCelda({ campamento: c, fecha: d.fecha, turno: t.id })}
-                              aria-label={`${c.nombre}, ${diaLargo(d.fecha)}, turno ${t.nombre}: ${quienes.map(p => p.nombre).join(', ') || 'sin asignar'}`}>
-                              <b>{t.nombre}</b>
-                              <span>{quienes.length ? quienes.map(p => (
-                                <span key={p.id} className="rol-persona">{p.nombre}{choques(vigentes, p.id, c.id, d.fecha, t.id).length > 0 && ' ⚠'}</span>)) : '+ Asignar'}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                ))}
+                {s.map(d => {
+                  const suyos = d.campamentos.filter(c => TURNOS.some(t => deLaPersona(c.id, d.fecha, t.id)));
+                  return (
+                    <div key={d.fecha} className={'rol-dia' + (suyos.length ? '' : ' libre')}>
+                      <span className="rol-fecha"><b>{Number(d.fecha.slice(8))} <small>{diaLargo(d.fecha).split(' ')[3].slice(0, 3)}</small></b><span>{mayuscula(diaLargo(d.fecha))}</span></span>
+                      {suyos.map(c => (
+                        <div key={c.id} className="rol-campamento" style={color(c)}>
+                          <strong>{c.nombre}</strong>
+                          {TURNOS.filter(t => deLaPersona(c.id, d.fecha, t.id)).map(t => {
+                            const quienes = personasDe(personal, vigentes, c.id, d.fecha, t.id);
+                            const texto = persona ? <span className="rol-persona">{t.horario}</span>
+                              : quienes.length ? quienes.map(p => <span key={p.id} className="rol-persona">{p.nombre}{editar && choques(vigentes, p.id, c.id, d.fecha, t.id).length > 0 && ' ⚠'}</span>)
+                              : editar ? '+ Asignar' : 'Sin asignar';
+                            const clase = 'rol-turno' + (quienes.length ? '' : ' vacio-turno');
+                            return editar ? (
+                              <button key={t.id} className={clase} onClick={() => setCelda({ campamento: c, fecha: d.fecha, turno: t.id })}
+                                aria-label={`${c.nombre}, ${diaLargo(d.fecha)}, turno ${t.nombre}: ${quienes.map(p => p.nombre).join(', ') || 'sin asignar'}`}>
+                                <b>{t.nombre}</b><span>{texto}</span>
+                              </button>
+                            ) : <div key={t.id} className={clase}><b>{t.nombre}</b><span>{texto}</span></div>;
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
               </div>
             ))}
           </div>
