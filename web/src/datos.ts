@@ -15,7 +15,7 @@ export async function cargarPerfil(userId: string): Promise<Perfil | null> {
 export async function cargarCatalogo(): Promise<Catalogo> {
   const [i, c, k] = await Promise.all([
     supabase.from('iglesias').select('id,nombre,activa,cuenta').order('nombre'),
-    supabase.from('campamentos').select('id,nombre,edad_min,edad_max,es_grupal,tipos_permitidos,fecha_inicio,fecha_fin,orden,activo,cuenta,cupo,inscripcion_abierta').order('orden'),
+    supabase.from('campamentos').select('id,nombre,edad_min,edad_max,es_grupal,tipos_permitidos,fecha_inicio,fecha_fin,orden,activo,cuenta,cupo,inscripcion_abierta,cerrada_por_cupo').order('orden'),
     supabase.from('costos').select('campamento_id,tipo,monto'),
   ]);
   const error = i.error ?? c.error ?? k.error;
