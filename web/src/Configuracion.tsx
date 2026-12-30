@@ -482,9 +482,12 @@ function Inscripcion({ catalogo, recargar }: { catalogo: Catalogo; recargar: () 
 
   async function guardar(c: Campamento, cambios: { inscripcion_abierta?: boolean; cupo?: number | null }, texto: string) {
     setOcupado(c.id); setError(''); setAviso('');
-    const { error } = await supabase.from('campamentos').update(cambios).eq('id', c.id);
+    const { data, error } = await supabase.from('campamentos').update(cambios).eq('id', c.id).select('inscripcion_abierta').single();
     setOcupado(null);
     if (error) return setError(mensajeError(error));
+    if (cambios.cupo !== undefined && !data.inscripcion_abierta) {
+      texto += c.inscripcion_abierta === false ? ' La inscripción sigue cerrada; puedes abrirla con «Abrir».' : ' Ya está lleno: la inscripción se cerró.';
+    }
     await recargar(); await cargar();
     setBorradores(b => { const n = { ...b }; delete n[c.id]; return n; });
     setAviso(texto);
@@ -493,7 +496,8 @@ function Inscripcion({ catalogo, recargar }: { catalogo: Catalogo; recargar: () 
   function alternar(c: Campamento) {
     const abrir = c.inscripcion_abierta === false;
     if (!abrir && !window.confirm(`¿Cerrar la inscripción de ${c.nombre}? Las iglesias ya no podrán agregar ni modificar campistas o líderes en ese campamento.`)) return;
-    guardar(c, { inscripcion_abierta: abrir }, `La inscripción de ${c.nombre} quedó ${abrir ? 'abierta' : 'cerrada'}.`);
+    guardar(c, { inscripcion_abierta: abrir }, `La inscripción de ${c.nombre} quedó ${abrir ? 'abierta' : 'cerrada'}.`
+      + (abrir && cupos.find(x => x.campamento_id === c.id)?.disponibles === 0 ? ' El cupo está lleno: lo que registren las iglesias quedará en lista de espera.' : ''));
   }
 
   function guardarCupo(c: Campamento) {
@@ -506,7 +510,7 @@ function Inscripcion({ catalogo, recargar }: { catalogo: Catalogo; recargar: () 
   return (
     <div className="config-seccion">
       <p className="ayuda">Con la inscripción <strong>cerrada</strong>, las iglesias ya no agregan ni eliminan registros de ese campamento, pero pueden corregir los datos de los que ya tienen hasta la fecha de inicio. La administración puede hacer todo.
-        El <strong>cupo</strong> cuenta campistas y líderes (no Staff); al llegar al límite, lo que registre una iglesia queda en lista de espera.
+        El <strong>cupo</strong> cuenta campistas y líderes (no Staff); al llegar al límite, la inscripción <strong>se cierra sola</strong>. Si la abres con el cupo lleno, lo que registre una iglesia queda en lista de espera. Si luego se libera un lugar o subes el cupo, ábrela tú.
         Vacío = sin límite.</p>
       {error && <p className="resumen-errores" role="alert">{error}</p>}
       {aviso && <p className="exito" role="status">{aviso}</p>}

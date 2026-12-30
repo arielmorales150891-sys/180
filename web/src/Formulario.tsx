@@ -22,8 +22,8 @@ const docsVacios = (): Docs => ({ permiso: docVacio(), cedula: docVacio(), cedul
 const DOCS: Clase[] = ['permiso', 'cedula', 'cedula2'];
 interface Original { actualizado_en: string; creado_en: string; codigo: string; estado: Estado; revisado_en: string | null; campamento_id: number }
 
-export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
-  perfil: Perfil; catalogo: Catalogo; registroId?: string; alTerminar: () => void;
+export function Formulario({ perfil, catalogo, recargar, registroId, alTerminar }: {
+  perfil: Perfil; catalogo: Catalogo; recargar: () => Promise<void>; registroId?: string; alTerminar: () => void;
 }) {
   const [ficha, setFicha] = useState<Ficha>(() => {
     const f = fichaVacia(perfil);
@@ -43,7 +43,8 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
   const [verSegunda, setSegundaCedula] = useState(false);
   const formulario = useRef<HTMLFormElement>(null);
   const [cupos, setCupos] = useState<Cupo[]>([]);
-  useEffect(() => { cargarCupos().then(setCupos).catch(() => {}); }, []);
+  const actualizarCupos = () => cargarCupos().then(setCupos).catch(() => {});
+  useEffect(() => { actualizarCupos(); }, []);
   // Inscripción cerrada: las iglesias solo corrigen datos (sin eliminar ni cambiar de campamento) hasta el día de inicio.
   const campamentoGuardado = catalogo.campamentos.find(c => c.id === original?.campamento_id);
   const cerrado = correccionCerrada(perfil.rol, campamentoGuardado);
@@ -108,6 +109,9 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       ? supabase.from('registros').update(fila).eq('id', registroId).eq('actualizado_en', original.actualizado_en).select(campos)
       : supabase.from('registros').insert(fila).select(campos);
     const { data, error } = await consulta;
+    // Este registro (o el de otra persona) pudo ocupar el último cupo y cerrar la inscripción.
+    actualizarCupos();
+    recargar().catch(() => {});
     if (error || !data?.length) {
       setGuardando(false);
       return setFalla(error ? mensajeError(error) : 'Otra persona modificó este registro mientras lo editabas. Vuelve a abrirlo para ver los cambios.');
@@ -193,8 +197,11 @@ export function Formulario({ perfil, catalogo, registroId, alTerminar }: {
       {guardado.estado === 'pendiente_revision' && (
         <p className="aviso-edad">La edad no corresponde al campamento elegido. El registro quedó <strong>pendiente de revisión</strong> hasta que la administración lo acepte.</p>
       )}
+      {!registroId && cerradoElegido && (
+        <p className="aviso-cerrado">🔒 La inscripción de {campamento?.nombre} está cerrada{cupo?.disponibles === 0 ? ': se llenó el cupo' : ''}. Ya no se pueden agregar más registros.</p>
+      )}
       <div className="acciones">
-        {!registroId && <button className="primario" onClick={() => { setGuardado(null); setIntentado(false); setDocs(docsVacios()); setSegundaCedula(false); setFicha({ ...fichaVacia(perfil), iglesia_id: ficha.iglesia_id, campamento_id: ficha.campamento_id }); }}>Registrar otra persona</button>}
+        {!registroId && !(cerradoElegido && perfil.rol === 'iglesia_campamento') && <button className="primario" onClick={() => { setGuardado(null); setIntentado(false); setDocs(docsVacios()); setSegundaCedula(false); setFicha({ ...fichaVacia(perfil), iglesia_id: ficha.iglesia_id, campamento_id: ficha.campamento_id }); }}>Registrar otra persona</button>}
         <button className="secundario" onClick={alTerminar}>Volver a la lista</button>
       </div>
     </section>

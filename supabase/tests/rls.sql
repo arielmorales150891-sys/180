@@ -353,6 +353,12 @@ update public.campamentos set cupo = 1 where nombre = '11-12 años';
 select pg_temp.como('00000000-0000-4000-8000-000000000001');
 select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000001', 'Alajuela', '11-12 años', 'campista', 11)) = 1, 'primer registro entra en el cupo');
 select pg_temp.ok((select estado = 'aprobado' from registros where id = '20000000-0000-4000-8000-000000000001'), 'dentro del cupo queda aprobado');
+select pg_temp.ok((select not inscripcion_abierta from campamentos where nombre = '11-12 años'), 'al ocuparse el último cupo la inscripción se cierra sola');
+select pg_temp.falla(pg_temp.ficha(gen_random_uuid(), 'Alajuela', '11-12 años', 'campista', 11), 'llena y cerrada: la iglesia no agrega');
+select pg_temp.ok((select inscripcion_abierta from campamentos where nombre = '13-14 años'), 'los demás campamentos no se cierran');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('update campamentos set inscripcion_abierta = true where nombre = ''11-12 años''') = 1, 'Admin Configuración reabre un campamento lleno');
+select pg_temp.como('00000000-0000-4000-8000-000000000001');
 select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000002', 'Alajuela', '11-12 años', 'campista', 11)) = 1, 'con el cupo lleno igual se guarda');
 select pg_temp.ok((select estado = 'en_espera' from registros where id = '20000000-0000-4000-8000-000000000002'), 'con el cupo lleno queda en lista de espera');
 select pg_temp.ok((select disponibles = 0 and ocupados = 1 and en_espera is null from cupos() where campamento_id = (select id from campamentos where nombre = '11-12 años')), 'la iglesia ve el cupo disponible, no la lista de espera');
@@ -365,12 +371,15 @@ select pg_temp.ok((select estado = 'en_espera' from registros where id = '200000
 select pg_temp.ok((select campistas_hombre + campistas_mujer = 1 from v_asistencia where iglesia = 'Alajuela' and campamento = '11-12 años'), 'asistencia no cuenta la lista de espera');
 select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000003', 'Alajuela', '11-12 años', 'lider', 30)) = 1, 'los líderes también cuentan para el cupo');
 select pg_temp.ok((select estado = 'en_espera' from registros where id = '20000000-0000-4000-8000-000000000003'), 'los líderes también cuentan para el cupo (estado)');
+select pg_temp.ok((select  inscripcion_abierta from campamentos where nombre = '11-12 años'), 'reabierta: la lista de espera no la vuelve a cerrar');
 select pg_temp.como('00000000-0000-4000-8000-000000000004');
 select pg_temp.ok((select en_espera = 2 from cupos() where campamento_id = (select id from campamentos where nombre = '11-12 años')), 'la administración ve cuántos esperan');
 select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000004', 'Aserrí', '11-12 años', 'staff', 30)) = 1, 'Staff no ocupa cupo');
 select pg_temp.ok((select estado = 'aprobado' from registros where id = '20000000-0000-4000-8000-000000000004'), 'Staff no ocupa cupo (estado)');
+select pg_temp.ok((select  inscripcion_abierta from campamentos where nombre = '11-12 años'), 'Staff no cierra la inscripción');
 select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''20000000-0000-4000-8000-000000000002''') = 1, 'la administración acepta a alguien de la lista de espera');
 select pg_temp.ok((select estado = 'aprobado' from registros where id = '20000000-0000-4000-8000-000000000002'), 'aceptado queda en el campamento aunque pase del cupo');
+select pg_temp.ok((select not inscripcion_abierta from campamentos where nombre = '11-12 años'), 'aceptar a alguien con el cupo lleno la cierra de nuevo');
 select pg_temp.ok(pg_temp.filas('update registros set estado = ''rechazado'' where id = ''20000000-0000-4000-8000-000000000003''') = 1, 'la administración no acepta a alguien');
 select pg_temp.ok(pg_temp.filas(pg_temp.ficha('20000000-0000-4000-8000-000000000005', 'Aserrí', '11-12 años', 'campista', 12)) = 1, 'la administración puede registrar con el cupo lleno');
 select pg_temp.ok((select estado = 'aprobado' from registros where id = '20000000-0000-4000-8000-000000000005'), 'la administración puede registrar con el cupo lleno (estado)');
@@ -379,6 +388,8 @@ select pg_temp.ok(pg_temp.filas('update registros set estado = ''en_espera'' whe
 select pg_temp.ok(pg_temp.filas('update registros set estado = ''aprobado'' where id = ''20000000-0000-4000-8000-000000000007''') = 1, 'al aceptarlo, la edad fuera de rango sigue pendiente');
 select pg_temp.ok((select estado = 'pendiente_revision' from registros where id = '20000000-0000-4000-8000-000000000007'), 'al aceptarlo, la edad fuera de rango sigue pendiente (estado)');
 select pg_temp.ok(pg_temp.filas('update campamentos set cupo = 50 where nombre = ''11-12 años''') = 0, 'Admin 180 no cambia cupos');
+select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.ok(pg_temp.filas('update campamentos set inscripcion_abierta = true where nombre = ''11-12 años''') = 1, 'se reabre para seguir probando la espera');
 select pg_temp.como('00000000-0000-4000-8000-000000000001');
 select pg_temp.filas('update registros set estado = ''aprobado'', revisado_por = ''00000000-0000-4000-8000-000000000001'' where id = ''20000000-0000-4000-8000-000000000003''');
 select pg_temp.ok((select estado = 'rechazado' and revisado_por is null from registros where id = '20000000-0000-4000-8000-000000000003'), 'la iglesia no cambia un no aceptado ni falsifica quién revisó');
@@ -387,7 +398,14 @@ select pg_temp.ok((select estado = 'aprobado' from registros where id = '2000000
 select pg_temp.ok(pg_temp.filas('update registros set campamento_id = (select id from campamentos where nombre = ''11-12 años'') where id = ''20000000-0000-4000-8000-000000000003''') = 1, 'pasarlo a un campamento lleno lo manda a lista de espera');
 select pg_temp.ok((select estado = 'en_espera' from registros where id = '20000000-0000-4000-8000-000000000003'), 'pasarlo a un campamento lleno lo manda a lista de espera (estado)');
 select pg_temp.como('00000000-0000-4000-8000-000000000005');
+select pg_temp.filas('update campamentos set cupo = 500 where nombre = ''11-12 años''');
+select pg_temp.ok((select  inscripcion_abierta from campamentos where nombre = '11-12 años'), 'con espacio sigue abierta');
+select pg_temp.filas('update campamentos set cupo = 1 where nombre = ''11-12 años''');
+select pg_temp.ok((select not inscripcion_abierta from campamentos where nombre = '11-12 años'), 'bajar el cupo a los inscritos la cierra');
+select pg_temp.filas('update campamentos set cupo = 500 where nombre = ''11-12 años''');
+select pg_temp.ok((select not inscripcion_abierta from campamentos where nombre = '11-12 años'), 'subir el cupo no la reabre sola');
 select pg_temp.ok(pg_temp.filas('update campamentos set cupo = null where nombre = ''11-12 años''') = 1, 'Admin Configuración cambia el cupo');
+select pg_temp.filas('update campamentos set inscripcion_abierta = true where nombre = ''11-12 años''');
 
 -- ── Cierre manual de la inscripción ──
 select pg_temp.ok(pg_temp.filas('update campamentos set inscripcion_abierta = false where nombre in (''11-12 años'', ''Obreros y pastores'')') = 2, 'Admin Configuración cierra la inscripción');

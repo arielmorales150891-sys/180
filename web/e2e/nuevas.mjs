@@ -72,8 +72,12 @@ try {
     retiro1_nombre: 'José Pérez', retiro1_telefono: '87654321',
   });
 
-  log('la iglesia registra dos personas: la segunda queda en lista de espera');
+  log('al ocuparse el único cupo se cierra sola; reabierta, la segunda persona queda en lista de espera');
   const r1 = await sierpe.from('registros').insert(ficha('Ana')).select('id,estado').single();
+  const abierta = async () => (await config.from('campamentos').select('inscripcion_abierta').eq('id', campId).single()).data.inscripcion_abierta;
+  assert.equal(await abierta(), false, 'se cierra al llenarse');
+  assert.ok((await sierpe.from('registros').insert(ficha('Eva')).select('id')).error, 'cerrada: no se agrega');
+  await config.from('campamentos').update({ inscripcion_abierta: true }).eq('id', campId);
   const r2 = await sierpe.from('registros').insert(ficha('Bea')).select('id,estado').single();
   assert.equal(r1.data?.estado, 'aprobado', r1.error?.message);
   assert.equal(r2.data?.estado, 'en_espera', r2.error?.message);
@@ -120,11 +124,14 @@ try {
   await foto(p, 'admin-metas');
   await p.close();
 
-  log('Admin Configuración cierra la inscripción del campamento');
+  log('al aceptarla se cerró de nuevo; Admin Configuración la abre y la cierra a mano');
+  assert.equal(await abierta(), false, 'se cierra al aceptar');
   p = await entrar(navegador, 'admin180.config');
   await p.getByRole('link', { name: 'Configuración' }).click();
   await p.getByRole('button', { name: 'Inscripción y cupos' }).click();
   const fila = p.locator('.tabla.inscripcion tr', { hasText: NOMBRE });
+  await fila.getByRole('button', { name: 'Abrir' }).click();
+  await p.getByText(/quedó abierta\. El cupo está lleno/).waitFor();
   await fila.getByRole('button', { name: 'Cerrar' }).click();
   await p.getByText(`La inscripción de ${NOMBRE} quedó cerrada.`).waitFor();
   await foto(p, 'config-inscripcion');
