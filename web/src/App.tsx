@@ -95,17 +95,20 @@ export function App() {
   const pIglesia = numero(params.get('iglesia')), pCampamento = numero(params.get('campamento'));
 
   const enfermeria = esEnfermeria(perfil.rol);
-  const verRol = enfermeria && ruta === '/rol';
+  const director = perfil.rol === 'director';
+  const verRol = (enfermeria || admin || director) && ruta === '/rol';
   const menu: [string, string][] = admin ? [
     ['/asistencia', 'Asistencia'], ['/', 'Campistas'], ['/advertencias', 'Advertencias'], ['/espera', 'Lista de espera'], ['/metas', 'Metas'],
     ['/finanzas', 'Finanzas'], ['/pago', 'Registrar pago'],
-    ['/obreros', 'Obreros y pastores'], ...(config ? [['/configuracion', 'Configuración'] as [string, string]] : []),
-  ] : enfermeria ? [['/', 'Campistas'], ['/atendidos', 'Atendidos'], ['/rol', 'Rol de turnos']] : [];
+    ['/obreros', 'Obreros y pastores'], ['/rol', 'Enfermería'], ...(config ? [['/configuracion', 'Configuración'] as [string, string]] : []),
+  ] : enfermeria ? [['/', 'Campistas'], ['/atendidos', 'Atendidos'], ['/rol', 'Rol de turnos']]
+    : director ? [['/', soloGrupal ? 'Obreros y pastores' : 'Campistas'], ['/rol', 'Enfermería']] : [];
   const insignias: Record<string, number | null> = { '/advertencias': pendientes, '/espera': enEspera };
   const activo = (r: string) => r === '/' ? ruta === '/' || ruta === '/campistas' || ruta.startsWith('/registro') || ruta === '/nuevo' : ruta === r;
 
   let contenido;
-  if (soloGrupal || ruta === '/obreros') contenido = <Grupal perfil={perfil} catalogo={catalogo} />;
+  if (verRol) contenido = <RolEnfermeria catalogo={catalogo} editar={perfil.rol === 'enfermeria_admin'} soloCampamento={director ? perfil.campamento_id : null} />;
+  else if (soloGrupal || ruta === '/obreros') contenido = <Grupal perfil={perfil} catalogo={catalogo} />;
   else if (ruta === '/nuevo') contenido = <Formulario key="nuevo" perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} alTerminar={() => ir('/')} />;
   else if (ruta.startsWith('/registro/')) contenido = <Formulario key={ruta} perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} registroId={ruta.slice(10)} alTerminar={() => history.length > 1 ? history.back() : ir('/')} />;
   else if (admin && ruta === '/asistencia') contenido = <Asistencia key={completa} catalogo={catalogo} iglesiaId={pIglesia} ir={ir} />;
@@ -114,7 +117,6 @@ export function App() {
   else if (admin && ruta === '/espera') contenido = <ListaEspera catalogo={catalogo} abrir={id => ir('/registro/' + id)} alCambiar={contar} />;
   else if (admin && ruta === '/metas') contenido = <Metas catalogo={catalogo} />;
   else if (enfermeria && ruta === '/atendidos') contenido = <Atendidos catalogo={catalogo} abrir={id => ir('/registro/' + id)} />;
-  else if (verRol) contenido = <RolEnfermeria catalogo={catalogo} editar={perfil.rol === 'enfermeria_admin'} />;
   else if (admin && ruta === '/pago') contenido = <RegistrarPago catalogo={catalogo} />;
   else if (config && ruta === '/configuracion') contenido = <Configuracion perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} />;
   else contenido = <Lista key={completa} perfil={perfil} catalogo={catalogo} abrir={id => ir('/registro/' + id)} nuevo={() => ir('/nuevo')}
@@ -127,7 +129,7 @@ export function App() {
         <header className="barra-superior isla">
           <Marca href="#/" />
           {menu.length > 0 && (
-            <nav className="menu" aria-label={admin ? 'Panel de administración' : 'Menú'}>
+            <nav className={'menu' + (menu.length > 6 ? ' largo' : '')} aria-label={admin ? 'Panel de administración' : 'Menú'}>
               {menu.map(([r, t]) => (
                 <a key={r} href={'#' + r} className={activo(r) ? 'activo' : ''} aria-current={activo(r) ? 'page' : undefined}>
                   {t}{!!insignias[r] && <span className="insignia" aria-label={`${insignias[r]} pendientes`}>{insignias[r]}</span>}

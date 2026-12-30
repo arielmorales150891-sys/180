@@ -459,8 +459,8 @@ function FormCuenta({ catalogo, cerrar, creada }: { catalogo: Catalogo; cerrar: 
             </select></div>
         )}
       </div>
-      {rol === 'enfermeria_admin' && <p className="ayuda">Ve lo mismo que Enfermería y además edita el rol de turnos (Enfermería solo lo consulta): agrega personal, asigna AM y PM en el calendario y genera el PDF.</p>}
-      {rol === 'director' && <p className="ayuda">El director consulta los campistas, líderes y Staff de su campamento (de todas las iglesias), sin poder editar nada.</p>}
+      {rol === 'enfermeria_admin' && <p className="ayuda">Ve lo mismo que Enfermería y además edita el rol de turnos (Enfermería solo lo consulta): agrega personal, asigna AM y PM en el calendario, ajusta los horarios y genera el PDF.</p>}
+      {rol === 'director' && <p className="ayuda">El director consulta los campistas, líderes y Staff de su campamento (de todas las iglesias) y quién está de turno en Enfermería, sin poder editar nada.</p>}
       {error && <p className="resumen-errores" role="alert">{error}</p>}
       <div className="acciones">
         <button className="primario" disabled={ocupado}>{ocupado ? 'Creando…' : 'Crear cuenta'}</button>
