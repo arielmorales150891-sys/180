@@ -3,8 +3,8 @@ import { supabase } from './supabase';
 import { Campo, IconoEnfermeria, ListaEditable, Opciones, SI_NO, Texto } from './controles';
 import {
   aFila, campamentosElegibles, camposVisibles, colones, correccionCerrada, costo, desdeFila, DUENOS_TELEFONO, edadEn, esAdmin, fechaISO, fechaReferencia, inscripcionCerrada,
-  OTRA_PERSONA, fichaVacia, fueraDeRango, mensajeError, puedeEscribir, tiposDisponibles, validar,
-  type Estado, type Ficha, type Fila, type Perfil, type Tipo,
+  OTRA_PERSONA, fichaVacia, fueraDeRango, mensajeError, puedeEliminar, puedeEscribir, tiposDisponibles, validar,
+  type Campamento, type Estado, type Ficha, type Fila, type Perfil, type Tipo,
 } from './reglas';
 import { cargarCupos, type Catalogo, type Cupo } from './datos';
 import { Documento, docVacio, type EstadoDoc } from './Adjunto';
@@ -176,6 +176,10 @@ export function Formulario({ perfil, catalogo, recargar, registroId, alTerminar 
 
   async function eliminar() {
     if (!registroId || !window.confirm('¿Eliminar este registro y sus documentos? Esta acción no se puede deshacer.')) return;
+    // Si la inscripción se cerró a mano mientras tanto, la base no dejaría eliminar: se revisa antes de tocar los archivos.
+    const { data: camp, error: sinEstado } = await supabase.from('campamentos').select('inscripcion_abierta,cerrada_por_cupo,fecha_inicio').eq('id', original!.campamento_id).single();
+    if (sinEstado) return setFalla(mensajeError(sinEstado));
+    if (!puedeEliminar(perfil.rol, camp as Campamento)) { recargar().catch(() => {}); return setFalla('La inscripción de este campamento está cerrada. Ya no se pueden eliminar registros.'); }
     // Primero los archivos: después de borrar el registro, nadie tendría permiso sobre ellos.
     try { await borrar(DOCS.map(c => docs[c].actual)); }
     catch { return setFalla('No se pudieron borrar los documentos del registro. Intenta de nuevo.'); }
@@ -263,7 +267,7 @@ export function Formulario({ perfil, catalogo, recargar, registroId, alTerminar 
         <p className="aviso-cerrado">🔒 La inscripción de <strong>{campamentoGuardado?.nombre}</strong> está cerrada. El registro se puede ver, pero ya no se puede modificar.</p>
       )}
       {soloCorregir && campamentoGuardado?.fecha_inicio && (
-        <p className="aviso-cerrado">La inscripción de <strong>{campamentoGuardado.nombre}</strong> está cerrada, pero puedes corregir los datos de este registro hasta el {fechaLarga(campamentoGuardado.fecha_inicio)}, inicio del campamento.</p>
+        <p className="aviso-cerrado">La inscripción de <strong>{campamentoGuardado.nombre}</strong> está cerrada, pero puedes corregir los datos de este registro hasta el {fechaLarga(campamentoGuardado.fecha_inicio)}, inicio del campamento.{campamentoGuardado.cerrada_por_cupo ? ' Se llenó el cupo: si alguien no va, elimínalo para liberar su lugar.' : ''}</p>
       )}
       {original?.estado === 'en_espera' && (
         <div className="aviso-espera con-accion">
@@ -469,7 +473,7 @@ export function Formulario({ perfil, catalogo, recargar, registroId, alTerminar 
         {!soloLectura && <button className="primario" type="submit" disabled={guardando || cerradoElegido}>
           {guardando ? paso || 'Guardando…' : registroId ? 'Guardar cambios' : cupoLleno && !admin ? 'Guardar en lista de espera' : 'Guardar registro'}</button>}
         <button className="secundario" type="button" onClick={alTerminar}>{soloLectura ? 'Volver' : 'Cancelar'}</button>
-        {registroId && !soloLectura && !soloCorregir && <button className="peligro" type="button" onClick={eliminar}>Eliminar</button>}
+        {registroId && !soloLectura && puedeEliminar(perfil.rol, campamentoGuardado) && <button className="peligro" type="button" onClick={eliminar}>Eliminar</button>}
       </div>
     </form>
   );

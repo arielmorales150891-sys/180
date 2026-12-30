@@ -42,11 +42,14 @@ export const puedeEscribir = (rol: Rol) => rol !== 'enfermeria' && rol !== 'dire
 /** Roles que consultan todo (o todo su campamento) sin editar: ven todas las iglesias y el Staff. */
 export const esConsulta = (rol: Rol) => rol === 'enfermeria' || rol === 'director';
 export const esIglesia = (rol: Rol) => rol === 'iglesia_general' || rol === 'iglesia_campamento';
-/** Las iglesias solo agregan, eliminan o cambian de campamento mientras la inscripción está abierta. */
+/** Las iglesias solo agregan o cambian de campamento mientras la inscripción está abierta. */
 export const inscripcionCerrada = (rol: Rol, c: Campamento | undefined) => esIglesia(rol) && c?.inscripcion_abierta === false;
 /** Con la inscripción cerrada, las iglesias aún corrigen los datos hasta el día de inicio del campamento (inclusive). */
 export const correccionCerrada = (rol: Rol, c: Campamento | undefined, hoy = hoyCR()) =>
   inscripcionCerrada(rol, c) && !(c?.fecha_inicio && hoy <= c.fecha_inicio);
+/** Eliminar: con la inscripción abierta, o si se cerró sola por cupo lleno (la baja libera el lugar) hasta el día de inicio. */
+export const puedeEliminar = (rol: Rol, c: Campamento | undefined, hoy = hoyCR()) =>
+  puedeEscribir(rol) && (!inscripcionCerrada(rol, c) || (!!c?.cerrada_por_cupo && !correccionCerrada(rol, c, hoy)));
 export const enCampamento = (e: Estado) => e === 'aprobado' || e === 'pendiente_revision';
 
 export function fichaVacia(perfil: Perfil): Ficha {
