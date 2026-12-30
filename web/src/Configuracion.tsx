@@ -486,8 +486,9 @@ function Inscripcion({ catalogo, recargar }: { catalogo: Catalogo; recargar: () 
     setOcupado(null);
     if (error) return setError(mensajeError(error));
     if (cambios.cupo !== undefined && !data.inscripcion_abierta) {
-      texto += c.inscripcion_abierta === false ? ' La inscripción sigue cerrada; puedes abrirla con «Abrir».' : ' Ya está lleno: la inscripción se cerró.';
-    }
+      texto += c.inscripcion_abierta !== false ? ' Ya está lleno: la inscripción se cerró.'
+        : c.cerrada_por_cupo ? ' Sigue lleno: la inscripción continúa cerrada.' : ' La inscripción se cerró a mano y sigue cerrada; puedes abrirla con «Abrir».';
+    } else if (cambios.cupo !== undefined && c.inscripcion_abierta === false) texto += ' Hay lugar: la inscripción se abrió de nuevo.';
     await recargar(); await cargar();
     setBorradores(b => { const n = { ...b }; delete n[c.id]; return n; });
     setAviso(texto);
@@ -510,7 +511,7 @@ function Inscripcion({ catalogo, recargar }: { catalogo: Catalogo; recargar: () 
   return (
     <div className="config-seccion">
       <p className="ayuda">Con la inscripción <strong>cerrada</strong>, las iglesias ya no agregan ni eliminan registros de ese campamento, pero pueden corregir los datos de los que ya tienen hasta la fecha de inicio. La administración puede hacer todo.
-        El <strong>cupo</strong> cuenta campistas y líderes (no Staff); al llegar al límite, la inscripción <strong>se cierra sola</strong>. Si la abres con el cupo lleno, lo que registre una iglesia queda en lista de espera. Si luego se libera un lugar o subes el cupo, ábrela tú.
+        El <strong>cupo</strong> cuenta campistas y líderes (no Staff); al llegar al límite, la inscripción <strong>se cierra sola</strong>. Si luego se libera un lugar o subes el cupo, <strong>se abre sola</strong>; la que cierras a mano solo se abre a mano. Si la abres con el cupo lleno, lo que registre una iglesia queda en lista de espera.
         Vacío = sin límite.</p>
       {error && <p className="resumen-errores" role="alert">{error}</p>}
       {aviso && <p className="exito" role="status">{aviso}</p>}
@@ -528,7 +529,7 @@ function Inscripcion({ catalogo, recargar }: { catalogo: Catalogo; recargar: () 
                 <tr key={c.id} className={c.activo ? '' : 'inactivo'}>
                   <th scope="row">{c.nombre}{!c.activo && <span className="marca">Inactivo</span>}</th>
                   <td className="texto">
-                    <span className={'estado-inscripcion ' + (cerrada ? 'cerrada' : 'abierta')}>{cerrada ? 'Cerrada' : 'Abierta'}</span>
+                    <span className={'estado-inscripcion ' + (cerrada ? 'cerrada' : 'abierta')}>{cerrada ? c.cerrada_por_cupo ? 'Cerrada · cupo lleno' : 'Cerrada' : 'Abierta'}</span>
                     <button className="enlace" disabled={ocupado === c.id} onClick={() => alternar(c)}>{cerrada ? 'Abrir' : 'Cerrar'}</button>
                   </td>
                   <td>{c.es_grupal ? <span className="ayuda">No aplica</span> : (

@@ -16,6 +16,8 @@ export interface Campamento {
   cupo?: number | null;
   /** Si está cerrada, las iglesias ya no agregan registros; los existentes se corrigen hasta la fecha de inicio. */
   inscripcion_abierta?: boolean;
+  /** Se cerró sola al llenarse el cupo: se reabre sola si se libera un lugar. */
+  cerrada_por_cupo?: boolean;
 }
 export interface Costo { campamento_id: number; tipo: Tipo; monto: number }
 
