@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { traerTodo } from './paginas';
 
 // Resúmenes del panel (Asistencia y Finanzas): vienen de las vistas v_asistencia y v_finanzas,
 // que ya respetan el alcance de cada usuario. Aquí solo se agrupan por iglesia y se suman.
@@ -65,13 +66,13 @@ export async function cargarAsistencia(): Promise<FilaAsistencia[]> {
 }
 
 export async function cargarFinanzas(): Promise<{ filas: FilaFinanzas[]; pagos: Pago[] }> {
-  const [f, p] = await Promise.all([
+  const [f, pagos] = await Promise.all([
     supabase.from('v_finanzas').select('*'),
-    supabase.from('pagos').select('id,iglesia_id,campamento_id,monto,fecha,detalle,creado_en').order('fecha', { ascending: false }).order('creado_en', { ascending: false }),
+    traerTodo<Pago>((desde, hasta) => supabase.from('pagos').select('id,iglesia_id,campamento_id,monto,fecha,detalle,creado_en')
+      .order('fecha', { ascending: false }).order('creado_en', { ascending: false }).order('id').range(desde, hasta), p => p.id),
   ]);
-  const error = f.error ?? p.error;
-  if (error) throw error;
-  return { filas: f.data as FilaFinanzas[], pagos: p.data as Pago[] };
+  if (f.error) throw f.error;
+  return { filas: f.data as FilaFinanzas[], pagos };
 }
 
 /** Posición de cada campamento en el catálogo (que ya viene ordenado por fecha). */
