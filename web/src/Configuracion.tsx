@@ -14,7 +14,7 @@ type Pestana = 'campamentos' | 'inscripcion' | 'iglesias' | 'cuentas' | 'tempora
 const PESTANAS: [Pestana, string][] = [['campamentos', 'Campamentos y costos'], ['inscripcion', 'Inscripción y cupos'], ['iglesias', 'Iglesias'], ['cuentas', 'Cuentas'], ['temporada', 'Cierre de temporada']];
 const ROLES: Record<Rol, string> = {
   iglesia_general: 'Iglesia general', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180',
-  admin_config: 'Admin Configuración', enfermeria: 'Enfermería', director: 'Director de campamento',
+  admin_config: 'Admin Configuración', enfermeria: 'Enfermería', enfermeria_admin: 'Admin Enfermería', director: 'Director de campamento',
 };
 const TIPOS: [Tipo, string][] = [['campista', 'Campista'], ['lider', 'Líder'], ['staff', 'Staff']];
 interface Clave { usuario: string; contrasena: string }
@@ -416,6 +416,7 @@ function FormCuenta({ catalogo, cerrar, creada }: { catalogo: Catalogo; cerrar: 
     const i = catalogo.iglesias.find(x => x.id === Number(iglesia)), c = catalogo.campamentos.find(x => x.id === Number(campamento));
     if (rol === 'iglesia_general' && i?.cuenta) setUsuario(`${i.cuenta}.general`);
     if (rol === 'iglesia_campamento' && i?.cuenta && c?.cuenta) setUsuario(`${i.cuenta}.${c.cuenta}`);
+    if (rol === 'enfermeria_admin') setUsuario('enfermeria180.admin');
     if (rol === 'director') setUsuario(c?.cuenta ? `director.${c.cuenta}` : 'director.todos');
   }, [rol, iglesia, campamento, catalogo]);
 
@@ -458,6 +459,7 @@ function FormCuenta({ catalogo, cerrar, creada }: { catalogo: Catalogo; cerrar: 
             </select></div>
         )}
       </div>
+      {rol === 'enfermeria_admin' && <p className="ayuda">Ve lo mismo que Enfermería y además planea el rol de turnos: agrega personal, asigna AM y PM en el calendario y genera el PDF.</p>}
       {rol === 'director' && <p className="ayuda">El director consulta los campistas, líderes y Staff de su campamento (de todas las iglesias), sin poder editar nada.</p>}
       {error && <p className="resumen-errores" role="alert">{error}</p>}
       <div className="acciones">

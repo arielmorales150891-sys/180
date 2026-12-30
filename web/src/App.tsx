@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { cargarCatalogo, cargarPerfil, type Catalogo } from './datos';
-import { esAdmin, type Perfil } from './reglas';
+import { esAdmin, esEnfermeria, type Perfil } from './reglas';
 import { Login } from './Login';
 import { Lista } from './Lista';
 import { Formulario } from './Formulario';
@@ -15,9 +15,10 @@ import { Advertencias, contarPendientes } from './Advertencias';
 import { ListaEspera, contarEnEspera } from './ListaEspera';
 import { Metas } from './Metas';
 import { Atendidos } from './Atendidos';
+import { RolEnfermeria } from './RolEnfermeria';
 import { Logo180, Marca } from './Marca';
 
-const ROLES = { iglesia_general: 'Iglesia', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180', admin_config: 'Admin Configuración', enfermeria: 'Enfermería (solo lectura)', director: 'Director (solo lectura)' };
+const ROLES = { iglesia_general: 'Iglesia', iglesia_campamento: 'Iglesia · campamento', admin: 'Admin 180', admin_config: 'Admin Configuración', enfermeria: 'Enfermería (solo lectura)', enfermeria_admin: 'Admin Enfermería', director: 'Director (solo lectura)' };
 
 /** Ruta del hash: «#/finanzas?iglesia=3» → { ruta: '/finanzas', params }. */
 function useRuta() {
@@ -93,12 +94,13 @@ export function App() {
   const ampliada = admin && params.get('ampliada') === '1';
   const pIglesia = numero(params.get('iglesia')), pCampamento = numero(params.get('campamento'));
 
-  const enfermeria = perfil.rol === 'enfermeria';
+  const enfermeria = esEnfermeria(perfil.rol);
+  const planeaRol = perfil.rol === 'enfermeria_admin' && ruta === '/rol';
   const menu: [string, string][] = admin ? [
     ['/asistencia', 'Asistencia'], ['/', 'Campistas'], ['/advertencias', 'Advertencias'], ['/espera', 'Lista de espera'], ['/metas', 'Metas'],
     ['/finanzas', 'Finanzas'], ['/pago', 'Registrar pago'],
     ['/obreros', 'Obreros y pastores'], ...(config ? [['/configuracion', 'Configuración'] as [string, string]] : []),
-  ] : enfermeria ? [['/', 'Campistas'], ['/atendidos', 'Atendidos']] : [];
+  ] : enfermeria ? [['/', 'Campistas'], ['/atendidos', 'Atendidos'], ...(perfil.rol === 'enfermeria_admin' ? [['/rol', 'Rol de turnos'] as [string, string]] : [])] : [];
   const insignias: Record<string, number | null> = { '/advertencias': pendientes, '/espera': enEspera };
   const activo = (r: string) => r === '/' ? ruta === '/' || ruta === '/campistas' || ruta.startsWith('/registro') || ruta === '/nuevo' : ruta === r;
 
@@ -112,6 +114,7 @@ export function App() {
   else if (admin && ruta === '/espera') contenido = <ListaEspera catalogo={catalogo} abrir={id => ir('/registro/' + id)} alCambiar={contar} />;
   else if (admin && ruta === '/metas') contenido = <Metas catalogo={catalogo} />;
   else if (enfermeria && ruta === '/atendidos') contenido = <Atendidos catalogo={catalogo} abrir={id => ir('/registro/' + id)} />;
+  else if (planeaRol) contenido = <RolEnfermeria catalogo={catalogo} />;
   else if (admin && ruta === '/pago') contenido = <RegistrarPago catalogo={catalogo} />;
   else if (config && ruta === '/configuracion') contenido = <Configuracion perfil={perfil} catalogo={catalogo} recargar={recargarCatalogo} />;
   else contenido = <Lista key={completa} perfil={perfil} catalogo={catalogo} abrir={id => ir('/registro/' + id)} nuevo={() => ir('/nuevo')}
@@ -138,7 +141,7 @@ export function App() {
           </div>
         </header>
       )}
-      <main className={'contenido' + (ampliada ? ' ampliada' : '')}>{contenido}</main>
+      <main className={'contenido' + (ampliada || planeaRol ? ' ampliada' : '')}>{contenido}</main>
     </>
   );
 }

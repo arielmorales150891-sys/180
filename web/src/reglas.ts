@@ -1,7 +1,7 @@
 // Reglas del formulario de registro. Sin dependencias de React ni de Supabase para poder probarlas.
 // La base de datos aplica las mismas reglas; aquí solo se adelantan para avisar antes de guardar.
 
-export type Rol = 'iglesia_general' | 'iglesia_campamento' | 'admin' | 'admin_config' | 'enfermeria' | 'director';
+export type Rol = 'iglesia_general' | 'iglesia_campamento' | 'admin' | 'admin_config' | 'enfermeria' | 'enfermeria_admin' | 'director';
 /** aprobado y pendiente_revision están en el campamento; en_espera: cupo lleno; rechazado: la administración no lo aceptó. */
 export type Estado = 'aprobado' | 'pendiente_revision' | 'en_espera' | 'rechazado';
 export type Tipo = 'campista' | 'lider' | 'staff';
@@ -38,9 +38,11 @@ export interface Ficha {
 }
 
 export const esAdmin = (rol: Rol) => rol === 'admin' || rol === 'admin_config';
-export const puedeEscribir = (rol: Rol) => rol !== 'enfermeria' && rol !== 'director';
+/** Enfermería y Admin Enfermería (que además planea el rol de turnos). */
+export const esEnfermeria = (rol: Rol) => rol === 'enfermeria' || rol === 'enfermeria_admin';
+export const puedeEscribir = (rol: Rol) => !esConsulta(rol);
 /** Roles que consultan todo (o todo su campamento) sin editar: ven todas las iglesias y el Staff. */
-export const esConsulta = (rol: Rol) => rol === 'enfermeria' || rol === 'director';
+export const esConsulta = (rol: Rol) => esEnfermeria(rol) || rol === 'director';
 export const esIglesia = (rol: Rol) => rol === 'iglesia_general' || rol === 'iglesia_campamento';
 /** Las iglesias solo agregan o cambian de campamento mientras la inscripción está abierta. */
 export const inscripcionCerrada = (rol: Rol, c: Campamento | undefined) => esIglesia(rol) && c?.inscripcion_abierta === false;

@@ -47,6 +47,7 @@ describe('roles de consulta, inscripción cerrada y lista de espera', () => {
   it('director y enfermería solo consultan', () => {
     expect(puedeEscribir('director')).toBe(false);
     expect(puedeEscribir('enfermeria')).toBe(false);
+    expect(puedeEscribir('enfermeria_admin')).toBe(false);
     expect(esConsulta('director')).toBe(true);
     expect(puedeEscribir('iglesia_general')).toBe(true);
   });
